@@ -1,0 +1,164 @@
+"use client";
+
+import React, { useState } from "react";
+import { UserPlus, X, Users, CreditCard } from "lucide-react";
+import { RoleValue } from "@/lib/constants";
+
+interface NewEmployeeModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onEmployeeCreated: () => void;
+}
+
+export default function NewEmployeeModal({
+  isOpen,
+  onClose,
+  onEmployeeCreated,
+}: NewEmployeeModalProps) {
+  const [name, setName] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [role, setRole] = useState<RoleValue>("ASESOR");
+  const [baseSalary, setBaseSalary] = useState("1800000");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/employees", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          documentNumber: documentNumber.trim() || "1000000000",
+          role,
+          baseSalary: parseFloat(baseSalary),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Error al crear empleado");
+      }
+
+      setName("");
+      setDocumentNumber("");
+      onEmployeeCreated();
+      onClose();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95">
+        <div className="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-amber-400" />
+            <h3 className="font-bold text-sm">Registrar Nuevo Empleado</h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-white p-1 rounded-lg"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {error && (
+            <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Nombre Completo *
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="Ej. Laura Sofía Ortiz"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+              Número de Cédula *
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="Ej. 1045892301"
+              value={documentNumber}
+              onChange={(e) => setDocumentNumber(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Rol del Empleado *
+            </label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as RoleValue)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            >
+              <option value="COACH">COACH</option>
+              <option value="COACH_PRO">COACH PRO</option>
+              <option value="ASEADOR">ASEADOR</option>
+              <option value="ASESOR">ASESOR</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Salario Base Mensual (COP) *
+            </label>
+            <input
+              type="number"
+              min="100000"
+              step="50000"
+              required
+              value={baseSalary}
+              onChange={(e) => setBaseSalary(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            />
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg text-xs font-semibold hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              {loading ? "Guardando..." : "Guardar Empleado"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,287 @@
+import {
+  PAYROLL_CONSTANTS,
+  EXACT_SHIFTS,
+  ShiftTypeValue,
+} from "./constants";
+
+export interface ShiftCalculationResult {
+  hourlyRate: number;
+  totalMinutes: number;
+  hoursWorked: number; // en decimal (ej. 7.42)
+  formattedDuration: string; // ej. "7h 25m"
+  regularHours: number; // total horas ordinarias (≤ 8h)
+  regularDayHours: number; // horas ordinarias diurnas (06:00 a 19:00)
+  regularNightHours: number; // horas ordinarias con recargo nocturno (19:00 a 06:00)
+  overtimeHours: number; // horas extras (> 8h)
+  isHoliday: boolean;
+  multiplierUsed: number;
+  regularPayment: number;
+  regularDayPayment: number;
+  regularNightPayment: number;
+  overtimePayment: number;
+  totalPayment: number;
+}
+
+/**
+ * Desglosa los minutos de un intervalo [startTime, endTime] en minutos diurnos y nocturnos.
+ * Conforme a la regla operativa de Action Fitness:
+ * - Horario nocturno: 19:00 (1140 min) a 05:00 (300 min del día siguiente).
+ * - Horario diurno: 05:00 (300 min) a 19:00 (1140 min).
+ */
+export function splitDayAndNightMinutes(
+  startTime: string,
+  endTime: string
+): { dayMinutes: number; nightMinutes: number; totalMinutes: number } {
+  if (!startTime || !endTime) {
+    return { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+  }
+
+  const [h1, m1] = startTime.split(":").map(Number);
+  const [h2, m2] = endTime.split(":").map(Number);
+
+  if (isNaN(h1) || isNaN(m1) || isNaN(h2) || isNaN(m2)) {
+    return { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+  }
+
+  let startMin = h1 * 60 + m1;
+  let endMin = h2 * 60 + m2;
+
+  if (endMin < startMin) {
+    endMin += 24 * 60; // cruce de medianoche
+  }
+
+  let dayMinutes = 0;
+  let nightMinutes = 0;
+
+  const nightStart = PAYROLL_CONSTANTS.NIGHT_SHIFT_START_MINUTES; // 1140 (19:00)
+  const nightEnd = PAYROLL_CONSTANTS.NIGHT_SHIFT_END_MINUTES;     // 300 (05:00)
+
+  for (let i = startMin; i < endMin; i++) {
+    const minOfDay = i % (24 * 60);
+    // Nocturno: desde las 19:00 (1140) o antes de las 05:00 (300)
+    if (minOfDay >= nightStart || minOfDay < nightEnd) {
+      nightMinutes++;
+    } else {
+      dayMinutes++;
+    }
+  }
+
+  return {
+    dayMinutes,
+    nightMinutes,
+    totalMinutes: dayMinutes + nightMinutes,
+  };
+}
+
+/**
+ * Calcula los minutos transcurridos entre dos horas "HH:mm".
+ */
+export function calculateMinutesBetween(startTime: string, endTime: string): number {
+  if (!startTime || !endTime) return 0;
+  const [h1, m1] = startTime.split(":").map(Number);
+  const [h2, m2] = endTime.split(":").map(Number);
+
+  if (isNaN(h1) || isNaN(m1) || isNaN(h2) || isNaN(m2)) return 0;
+
+  let startMin = h1 * 60 + m1;
+  let endMin = h2 * 60 + m2;
+
+  if (endMin < startMin) {
+    endMin += 24 * 60; // cruce de medianoche si aplicara
+  }
+
+  return Math.max(0, endMin - startMin);
+}
+
+/**
+ * Formatea minutos a formato legible "Xh Ym"
+ */
+export function formatMinutesToHours(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (m === 0) return `${h} horas`;
+  return `${h}h ${m}m`;
+}
+
+/**
+ * Calcula el valor de la hora ordinaria a partir del salario base mensual (divisor 210 hrs para 2026).
+ */
+export function calculateHourlyRate(baseSalary: number): number {
+  if (baseSalary <= 0) return 0;
+  return baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR;
+}
+
+/**
+ * Motor de cálculo con tiempos reales de turno:
+ * - Calcula minutos exactos de Bloque 1 + Bloque 2 opcional
+ * - Desglosa minutos diurnos (06:00 a 19:00) y nocturnos (19:00 a 06:00)
+ * - Turno PM (13:00 a 21:00): 6h ordinarias diurnas y 2h de Recargo Nocturno Ordinario (1.35x)
+ * - Determina horas ordinarias y extras (superiores a 8h)
+ * - Aplica recargo nocturno ordinario (35%), festivo (1.90x) y horas extras
+ */
+export function calculateShiftWithTimes(
+  baseSalary: number,
+  startTime1: string,
+  endTime1: string,
+  startTime2?: string | null,
+  endTime2?: string | null,
+  isHoliday: boolean = false
+): ShiftCalculationResult {
+  const hourlyRate = calculateHourlyRate(baseSalary);
+
+  const block1 = splitDayAndNightMinutes(startTime1, endTime1);
+  const block2 =
+    startTime2 && endTime2
+      ? splitDayAndNightMinutes(startTime2, endTime2)
+      : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+
+  const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
+  const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
+  const totalMinutes = totalDayMinutes + totalNightMinutes;
+
+  const hoursWorked = Math.round((totalMinutes / 60) * 100) / 100;
+  const formattedDuration = formatMinutesToHours(totalMinutes);
+
+  // Jornada máxima ordinaria: 8 horas (480 minutos)
+  const standardMinutes = PAYROLL_CONSTANTS.STANDARD_SHIFT_HOURS * 60; // 480 min
+
+  let regDayMinutes = 0;
+  let regNightMinutes = 0;
+  let otMinutes = 0;
+
+  if (totalMinutes <= standardMinutes) {
+    // Todo el turno está dentro de la jornada ordinaria (≤ 8h)
+    regDayMinutes = totalDayMinutes;
+    regNightMinutes = totalNightMinutes;
+    otMinutes = 0;
+  } else {
+    // Hay horas extras (> 8h). Las primeras 480 min son ordinarias.
+    regDayMinutes = Math.min(totalDayMinutes, standardMinutes);
+    regNightMinutes = Math.min(totalNightMinutes, standardMinutes - regDayMinutes);
+    otMinutes = Math.max(0, totalMinutes - standardMinutes);
+  }
+
+  const regularDayHours = Math.round((regDayMinutes / 60) * 100) / 100;
+  const regularNightHours = Math.round((regNightMinutes / 60) * 100) / 100;
+  const regularHours = Math.round((regularDayHours + regularNightHours) * 100) / 100;
+  const overtimeHours = Math.max(0, Math.round((otMinutes / 60) * 100) / 100);
+
+  // Multiplicador base diurno
+  const dayMultiplier = isHoliday
+    ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER
+    : PAYROLL_CONSTANTS.REGULAR_MULTIPLIER;
+
+  // Multiplicador nocturno ordinario (factor 35% de recargo = 1.35x en día hábil)
+  const nightMultiplier = isHoliday
+    ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER + PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE
+    : PAYROLL_CONSTANTS.NIGHT_ORDINARY_MULTIPLIER;
+
+  // Pago de horas ordinarias diurnas
+  const regularDayPayment = regularDayHours * hourlyRate * dayMultiplier;
+
+  // Pago de horas ordinarias nocturnas (Recargo Nocturno Ordinario)
+  const regularNightPayment = regularNightHours * hourlyRate * nightMultiplier;
+
+  const regularPayment = regularDayPayment + regularNightPayment;
+
+  // Pago de horas extras
+  const overtimeMultiplier = isHoliday
+    ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER * PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER
+    : PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER;
+
+  const overtimePayment = overtimeHours * hourlyRate * overtimeMultiplier;
+  const totalPayment = Math.round(regularPayment + overtimePayment);
+
+  return {
+    hourlyRate: Math.round(hourlyRate * 100) / 100,
+    totalMinutes,
+    hoursWorked,
+    formattedDuration,
+    regularHours: Math.round(regularHours * 100) / 100,
+    regularDayHours,
+    regularNightHours,
+    overtimeHours: Math.round(overtimeHours * 100) / 100,
+    isHoliday,
+    multiplierUsed: dayMultiplier,
+    regularPayment: Math.round(regularPayment),
+    regularDayPayment: Math.round(regularDayPayment),
+    regularNightPayment: Math.round(regularNightPayment),
+    overtimePayment: Math.round(overtimePayment),
+    totalPayment,
+  };
+}
+
+/**
+ * Compatibilidad con llamada directa por ShiftType usando los horarios exactos de constants.ts
+ */
+export function calculateShiftPayment(
+  baseSalary: number,
+  shiftType: ShiftTypeValue,
+  isHoliday: boolean = false
+): ShiftCalculationResult {
+  const schedule = EXACT_SHIFTS[shiftType];
+  return calculateShiftWithTimes(
+    baseSalary,
+    schedule.startTime1,
+    schedule.endTime1,
+    schedule.startTime2,
+    schedule.endTime2,
+    isHoliday
+  );
+}
+
+export interface TransportAllowanceResult {
+  entitled: boolean;
+  baseSalary: number;
+  salaryThreshold: number; // 2 * SMMLV
+  monthlyAllowance: number;
+  dailyAllowance: number;
+  daysWorked: number;
+  proportionalAllowance: number;
+  reason: string;
+}
+
+/**
+ * Calcula el auxilio de transporte proporcional según la legislación colombiana (Ley 15 de 1959 y Decreto 1258 de 1959).
+ * - Aplica únicamente si el salario base es menor o igual a 2 SMMLV.
+ * - Es proporcional a los días laborados en el período (base 30 días al mes).
+ */
+export function calculateTransportAllowance(
+  baseSalary: number,
+  daysWorked: number = 30
+): TransportAllowanceResult {
+  const threshold =
+    PAYROLL_CONSTANTS.MAX_SMMLV_FOR_TRANSPORT *
+    PAYROLL_CONSTANTS.MINIMUM_WAGE_2026;
+  const entitled = baseSalary <= threshold;
+  const monthlyAllowance = PAYROLL_CONSTANTS.TRANSPORT_ALLOWANCE_2026;
+  const dailyAllowance = Math.round((monthlyAllowance / 30) * 100) / 100;
+
+  if (!entitled) {
+    return {
+      entitled: false,
+      baseSalary,
+      salaryThreshold: threshold,
+      monthlyAllowance: 0,
+      dailyAllowance: 0,
+      daysWorked,
+      proportionalAllowance: 0,
+      reason: `No aplica: Salario base ($${baseSalary.toLocaleString("es-CO")}) supera el límite de 2 SMMLV ($${threshold.toLocaleString("es-CO")})`,
+    };
+  }
+
+  // Proporcional a los días laborados
+  const effectiveDays = Math.min(Math.max(0, daysWorked), 30);
+  const proportionalAllowance = Math.round(dailyAllowance * effectiveDays);
+
+  return {
+    entitled: true,
+    baseSalary,
+    salaryThreshold: threshold,
+    monthlyAllowance,
+    dailyAllowance,
+    daysWorked: effectiveDays,
+    proportionalAllowance,
+    reason: `Aplica auxilio proporcional: ${effectiveDays} días x $${Math.round(dailyAllowance).toLocaleString("es-CO")}/día`,
+  };
+}

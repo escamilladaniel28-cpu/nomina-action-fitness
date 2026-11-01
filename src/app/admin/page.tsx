@@ -1,0 +1,798 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import {
+  Users,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  DollarSign,
+  Briefcase,
+  ShieldCheck,
+  ArrowLeft,
+  Sparkles,
+  FileSpreadsheet,
+  FileText,
+  ReceiptText,
+} from "lucide-react";
+import { formatMinutesToHours } from "@/lib/calculations";
+import { generatePayrollPDF } from "@/lib/pdf";
+import PaySlipModal from "@/components/PaySlipModal";
+import QuincenalPayrollView from "@/components/QuincenalPayrollView";
+import PendingRequestsView from "@/components/PendingRequestsView";
+import BulkEmployeeUploadModal from "@/components/BulkEmployeeUploadModal";
+import EditEmployeeModal from "@/components/EditEmployeeModal";
+import { UserCheck, Upload, MapPin, Pencil } from "lucide-react";
+
+interface EmployeeMetric {
+  employee: {
+    id: string;
+    name: string;
+    documentNumber: string;
+    role: "COACH" | "COACH_PRO" | "ASEADOR" | "ASESOR";
+    baseSalary: number;
+    isActive?: boolean;
+    locationId?: string | null;
+    location?: {
+      id: string;
+      name: string;
+      costCenterCode: string;
+    } | null;
+  };
+  metrics: {
+    totalHoursWorked: number;
+    totalOvertimeHours: number;
+    totalHolidayHours: number;
+    totalPayment: number;
+    shiftsCount: number;
+  };
+  workLogs: Array<{
+    id: string;
+    employeeId: string;
+    date: string;
+    shiftType: "AM" | "PM" | "PARTIDO" | "INTERMEDIO";
+    startTime1: string;
+    endTime1: string;
+    startTime2?: string | null;
+    endTime2?: string | null;
+    authorizedBy: string;
+    hoursWorked: number;
+    isHoliday: boolean;
+    totalPayment: number;
+    createdAt: string;
+    locationId?: string | null;
+    location?: {
+      id: string;
+      name: string;
+      costCenterCode: string;
+    } | null;
+  }>;
+}
+
+const MONTHS = [
+  { value: 1, label: "Enero" },
+  { value: 2, label: "Febrero" },
+  { value: 3, label: "Marzo" },
+  { value: 4, label: "Abril" },
+  { value: 5, label: "Mayo" },
+  { value: 6, label: "Junio" },
+  { value: 7, label: "Julio" },
+  { value: 8, label: "Agosto" },
+  { value: 9, label: "Septiembre" },
+  { value: 10, label: "Octubre" },
+  { value: 11, label: "Noviembre" },
+  { value: 12, label: "Diciembre" },
+];
+
+const YEARS = [2025, 2026, 2027];
+
+export default function AdminPage() {
+  const router = useRouter();
+  const { data: session, status } = useSession({
+    required: true,
+    onUnauthenticated() {
+      router.push("/login?callbackUrl=/admin");
+    },
+  });
+
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
+  const [locations, setLocations] = useState<Array<{ id: string; name: string; costCenterCode: string }>>([]);
+  const [selectedLocationId, setSelectedLocationId] = useState<string>("ALL");
+  const [data, setData] = useState<EmployeeMetric[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [expandedEmployeeId, setExpandedEmployeeId] = useState<string | null>(null);
+
+  // Modal de desprendible Action Fitness
+  const [paySlipEmployee, setPaySlipEmployee] = useState<EmployeeMetric | null>(null);
+
+  // Modal de edición de empleado (salario, sede, activo/inactivo)
+  const [editingEmployee, setEditingEmployee] = useState<EmployeeMetric["employee"] | null>(null);
+
+  // Modal de Carga Masiva Excel
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState<boolean>(false);
+
+  // Selector de vista: Nómina Quincenal vs Trabajo Suplementario Mensual vs Solicitudes Pendientes
+  const [activeView, setActiveView] = useState<
+    "NOMINA_QUINCENAL" | "CONSOLIDADO_MENSUAL" | "SOLICITUDES_PENDIENTES"
+  >("NOMINA_QUINCENAL");
+
+  const [pendingCount, setPendingCount] = useState<number>(0);
+
+  // Cargar lista de Sedes de Barranquilla
+  useEffect(() => {
+    fetch("/api/locations")
+      .then((res) => res.json())
+      .then((json) => {
+        if (Array.isArray(json)) setLocations(json);
+      })
+      .catch((err) => console.error("Error al cargar sedes:", err));
+  }, []);
+
+  // Consulta de solicitudes pendientes para mostrar la burbuja de notificación
+  const fetchPendingCount = async () => {
+    try {
+      const res = await fetch("/api/admin/pending-users");
+      const json = await res.json();
+      if (json && typeof json.count === "number") {
+        setPendingCount(json.count);
+      }
+    } catch (err) {
+      // Silencioso
+    }
+  };
+
+  // Protección de Rol ADMIN: si es EMPLEADO, redirige al login con error
+  useEffect(() => {
+    if (status === "authenticated" && session?.user?.role !== "ADMIN") {
+      router.push("/login?callbackUrl=/admin&error=AccessDenied");
+    }
+  }, [status, session, router]);
+
+  const fetchConsolidatedData = async () => {
+    setLoading(true);
+    try {
+      const locParam = selectedLocationId && selectedLocationId !== "ALL" ? `&locationId=${selectedLocationId}` : "";
+      const res = await fetch(
+        `/api/admin/consolidated?year=${selectedYear}&month=${selectedMonth}${locParam}`
+      );
+      if (res.status === 401 || res.status === 403) {
+        router.push("/login?callbackUrl=/admin");
+        return;
+      }
+      const json = await res.json();
+      if (json && Array.isArray(json.consolidated)) {
+        setData(json.consolidated);
+      }
+    } catch (err) {
+      console.error("Error al cargar consolidado:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (status === "authenticated" && session?.user?.role === "ADMIN") {
+      fetchConsolidatedData();
+      fetchPendingCount();
+    }
+  }, [status, session, selectedMonth, selectedYear, selectedLocationId]);
+
+  if (status === "loading" || (status === "authenticated" && session?.user?.role !== "ADMIN")) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="text-center space-y-2">
+          <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-bold text-slate-600">Verificando permisos de Gerente...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const toggleExpand = (id: string) => {
+    setExpandedEmployeeId((prev) => (prev === id ? null : id));
+  };
+
+  const monthName = MONTHS.find((m) => m.value === selectedMonth)?.label || "Mes";
+  const monthLabel = `${monthName} ${selectedYear}`;
+
+  const flattenedWorkLogs = data.flatMap((item) =>
+    item.workLogs.map((log) => ({
+      ...log,
+      employee: item.employee,
+    }))
+  );
+
+  const selectedLocation = locations.find((l) => l.id === selectedLocationId);
+  const locationLabel = selectedLocation
+    ? `${selectedLocation.name.toUpperCase()} (C.C. ${selectedLocation.costCenterCode})`
+    : "TODAS LAS SEDES (BARRANQUILLA)";
+
+  const handleDownloadPDF = () => {
+    if (flattenedWorkLogs.length === 0) {
+      alert("No hay turnos registrados en este mes para generar el PDF.");
+      return;
+    }
+    generatePayrollPDF(flattenedWorkLogs as any, monthLabel, locationLabel);
+  };
+
+  const totalNominaMes = data.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
+  const totalHorasMes = data.reduce((acc, item) => acc + item.metrics.totalHoursWorked, 0);
+  const totalHorasExtrasMes = data.reduce((acc, item) => acc + item.metrics.totalOvertimeHours, 0);
+  const totalHorasFestivasMes = data.reduce((acc, item) => acc + item.metrics.totalHolidayHours, 0);
+
+  const getRoleBadge = (role: string) => {
+    switch (role) {
+      case "COACH_PRO":
+        return "bg-amber-100 text-amber-950 border-amber-300 font-extrabold shadow-xs";
+      case "COACH":
+        return "bg-purple-100 text-purple-800 border-purple-200";
+      case "ASEADOR":
+        return "bg-orange-100 text-orange-800 border-orange-200";
+      case "ASESOR":
+        return "bg-blue-100 text-blue-800 border-blue-200";
+      default:
+        return "bg-slate-100 text-slate-700 border-slate-200";
+    }
+  };
+
+  return (
+    <main className="bg-slate-50 min-h-screen py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Barra Superior de Control y Exportación */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors"
+              title="Volver al Registro de Turnos"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Link>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-black text-slate-900 tracking-tight">
+                  Dashboard de Administración y Gerencia
+                </h1>
+                <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-400 text-slate-950">
+                  GERENCIA
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {locationLabel} • Registro de Trabajo Suplementario ({monthLabel})
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Filtro Multi-Sede Barranquilla */}
+            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
+              <MapPin className="w-4 h-4 text-amber-500 ml-1.5" />
+              <select
+                value={selectedLocationId}
+                onChange={(e) => setSelectedLocationId(e.target.value)}
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Todas las Sedes (Barranquilla)</option>
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name} (C.C. {loc.costCenterCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Selectores de Período */}
+            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
+              <Calendar className="w-4 h-4 text-slate-400 ml-1.5" />
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                {MONTHS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+
+              <span className="text-slate-300">|</span>
+
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                {YEARS.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Botón Descargar Excel */}
+            <a
+              href={`/api/export?month=${selectedMonth}&year=${selectedYear}&locationId=${selectedLocationId}`}
+              download
+              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Descargar Excel</span>
+            </a>
+
+            {/* Botón Descargar PDF */}
+            <button
+              onClick={handleDownloadPDF}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+            >
+              <FileText className="w-4 h-4" />
+              <span>Descargar PDF</span>
+            </button>
+
+            {/* Botón Carga Masiva Excel */}
+            <button
+              onClick={() => setIsBulkUploadOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Carga Masiva Excel</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Pestañas de Navegación Gerencial */}
+        <div className="flex flex-wrap border-b border-slate-200 gap-2 bg-white px-5 py-2.5 rounded-xl border shadow-xs">
+          <button
+            onClick={() => setActiveView("NOMINA_QUINCENAL")}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeView === "NOMINA_QUINCENAL"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+            }`}
+          >
+            <ReceiptText className="w-4 h-4" />
+            <span>Generar Nómina Quincenal (Toda la Empresa)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveView("CONSOLIDADO_MENSUAL")}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeView === "CONSOLIDADO_MENSUAL"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+            }`}
+          >
+            <Briefcase className="w-4 h-4" />
+            <span>Trabajo Suplementario y Turnos (Mensual)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveView("SOLICITUDES_PENDIENTES")}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeView === "SOLICITUDES_PENDIENTES"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+            }`}
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>Solicitudes Pendientes</span>
+            {pendingCount > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-extrabold ${
+                  activeView === "SOLICITUDES_PENDIENTES"
+                    ? "bg-amber-400 text-slate-950"
+                    : "bg-amber-500 text-white"
+                }`}
+              >
+                {pendingCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeView === "NOMINA_QUINCENAL" ? (
+          <QuincenalPayrollView
+            initialEmployees={data.map((d) => d.employee)}
+            initialMonth={selectedMonth}
+            initialYear={selectedYear}
+          />
+        ) : activeView === "SOLICITUDES_PENDIENTES" ? (
+          <PendingRequestsView
+            onApprovalSuccess={() => {
+              fetchConsolidatedData();
+              fetchPendingCount();
+            }}
+          />
+        ) : (
+          <>
+            {/* 4 Tarjetas de Resumen Gerencial Mensual */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Personal</p>
+              <p className="text-3xl font-black text-slate-900 mt-1">{data.length}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Empleados evaluados</p>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <Users className="w-6 h-6 text-blue-600" />
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Horas del Mes</p>
+              <p className="text-3xl font-black text-slate-900 mt-1">
+                {Math.round(totalHorasMes * 100) / 100}{" "}
+                <span className="text-xs font-semibold text-slate-400">hrs</span>
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Total horas laboradas</p>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+              <Clock className="w-6 h-6 text-sky-600" />
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Extras y Festivas</p>
+              <p className="text-3xl font-black text-amber-600 mt-1">
+                {Math.round((totalHorasExtrasMes + totalHorasFestivasMes) * 100) / 100}{" "}
+                <span className="text-xs font-semibold text-slate-400">hrs</span>
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">HED + Recargo Festivo</p>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Sparkles className="w-6 h-6 text-amber-600" />
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Costo Suplementario</p>
+              <p className="text-3xl font-black text-emerald-600 mt-1">
+                ${totalNominaMes.toLocaleString("es-CO")}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Total a liquidar (COP)</p>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <DollarSign className="w-6 h-6 text-emerald-600" />
+            </div>
+          </div>
+        </div>
+
+        {/* Tabla Consolidada por Empleado */}
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide">
+                Consolidado por Empleado ({monthLabel})
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Haz clic en una fila para ver el desglose diario o pulsa &quot;Generar Desprendible&quot; para liquidar
+              </p>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="p-12 text-center text-xs text-slate-400">
+              Cargando consolidado del personal...
+            </div>
+          ) : data.length === 0 ? (
+            <div className="p-12 text-center text-xs text-slate-400">
+              No hay empleados registrados en la base de datos.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-600">
+                <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[11px] font-bold border-b border-slate-700">
+                  <tr>
+                    <th className="py-3.5 px-4">Empleado</th>
+                    <th className="py-3.5 px-3">Cédula</th>
+                    <th className="py-3.5 px-3">Rol</th>
+                    <th className="py-3.5 px-3 text-right">Salario Base</th>
+                    <th className="py-3.5 px-3 text-center">Turnos</th>
+                    <th className="py-3.5 px-3 text-right">Total Horas</th>
+                    <th className="py-3.5 px-3 text-right">HED (Extras)</th>
+                    <th className="py-3.5 px-3 text-right">Festivo (1.90x)</th>
+                    <th className="py-3.5 px-4 text-right">Total Liquidado</th>
+                    <th className="py-3.5 px-4 text-center">Desprendible</th>
+                    <th className="py-3.5 px-3 text-center">Detalle</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {data.map((item) => {
+                    const isExpanded = expandedEmployeeId === item.employee.id;
+                    return (
+                      <React.Fragment key={item.employee.id}>
+                        <tr
+                          onClick={() => toggleExpand(item.employee.id)}
+                          className={`cursor-pointer transition-colors ${
+                            isExpanded ? "bg-blue-50/60" : "odd:bg-white even:bg-slate-50/60 hover:bg-amber-50/30"
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-slate-900 text-sm">
+                                {item.employee.name}
+                              </span>
+                              {item.employee.isActive === false && (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-red-100 text-red-800 border border-red-200">
+                                  INACTIVO
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap font-mono text-slate-600">
+                            {item.employee.documentNumber || "N/A"}
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${getRoleBadge(
+                                item.employee.role
+                              )}`}
+                            >
+                              {item.employee.role}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap text-slate-600 font-mono">
+                            ${item.employee.baseSalary.toLocaleString("es-CO")}
+                          </td>
+                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                              {item.metrics.shiftsCount} turnos
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-slate-900">
+                            {item.metrics.totalHoursWorked} hrs
+                          </td>
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold">
+                            {item.metrics.totalOvertimeHours > 0 ? (
+                              <span className="text-amber-600 font-bold">
+                                {item.metrics.totalOvertimeHours} hrs
+                              </span>
+                            ) : (
+                              <span className="text-slate-300">-</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold">
+                            {item.metrics.totalHolidayHours > 0 ? (
+                              <span className="text-orange-600 font-bold">
+                                {item.metrics.totalHolidayHours} hrs
+                              </span>
+                            ) : (
+                              <span className="text-slate-300">-</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono">
+                            <span className="font-black text-slate-900 text-sm">
+                              ${item.metrics.totalPayment.toLocaleString("es-CO")}
+                            </span>
+                            <span className="text-[10px] text-slate-400 ml-1">COP</span>
+                          </td>
+
+                          {/* Botones de Acción: Desprendible y Editar */}
+                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPaySlipEmployee(item);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+                              >
+                                <ReceiptText className="w-3.5 h-3.5" />
+                                <span>Generar Desprendible</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingEmployee(item.employee);
+                                }}
+                                className="p-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 hover:text-slate-900 rounded-xl transition-all cursor-pointer border border-slate-300"
+                                title="Editar colaborador, salario, sede y acceso"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                            <button
+                              type="button"
+                              className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                            >
+                              {isExpanded ? (
+                                <ChevronUp className="w-4 h-4 text-blue-600" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4" />
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+
+                        {/* Detalle Diario Desplegable */}
+                        {isExpanded && (
+                          <tr className="bg-slate-50 border-y-2 border-blue-200">
+                            <td colSpan={11} className="p-4 sm:p-5">
+                              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-sm">
+                                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                    <Clock className="w-3.5 h-3.5 text-blue-600" />
+                                    Detalle Diario de Turnos — {item.employee.name} (C.C. {item.employee.documentNumber})
+                                  </h3>
+                                  <span className="text-xs text-slate-500">
+                                    {item.workLogs.length} turno(s) en {monthLabel}
+                                  </span>
+                                </div>
+
+                                {item.workLogs.length === 0 ? (
+                                  <p className="text-xs text-slate-400 italic py-3 text-center">
+                                    No se encontraron turnos registrados para este empleado en {monthLabel}.
+                                  </p>
+                                ) : (
+                                  <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-[11px] text-slate-600">
+                                      <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                                        <tr>
+                                          <th className="py-2.5 px-3">Fecha</th>
+                                          <th className="py-2.5 px-3">Turno</th>
+                                          <th className="py-2.5 px-3">Horario Real</th>
+                                          <th className="py-2.5 px-3 text-right">Horas</th>
+                                          <th className="py-2.5 px-3 text-center">Festivo</th>
+                                          <th className="py-2.5 px-3 text-right">Liquidación</th>
+                                          <th className="py-2.5 px-3">Autorizado Por</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-slate-100">
+                                        {item.workLogs.map((log) => {
+                                          const isPartido = log.shiftType === "PARTIDO";
+
+                                          return (
+                                            <tr key={log.id} className="hover:bg-slate-50">
+                                              <td className="py-2 px-3 font-semibold text-slate-800 whitespace-nowrap">
+                                                {new Date(log.date).toLocaleDateString("es-CO", {
+                                                  timeZone: "UTC",
+                                                  year: "numeric",
+                                                  month: "short",
+                                                  day: "numeric",
+                                                })}
+                                              </td>
+                                              <td className="py-2 px-3 whitespace-nowrap">
+                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border">
+                                                  {log.shiftType}
+                                                </span>
+                                              </td>
+                                              <td className="py-2 px-3 whitespace-nowrap font-mono text-[11px]">
+                                                {isPartido ? (
+                                                  <span>{log.startTime1}-{log.endTime1} / {log.startTime2}-{log.endTime2}</span>
+                                                ) : (
+                                                  <span>{log.startTime1} a {log.endTime1}</span>
+                                                )}
+                                              </td>
+                                              <td className="py-2 px-3 text-right whitespace-nowrap font-semibold">
+                                                {log.hoursWorked} hrs
+                                              </td>
+                                              <td className="py-2 px-3 text-center whitespace-nowrap">
+                                                {log.isHoliday ? (
+                                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                                    SÍ (1.90x)
+                                                  </span>
+                                                ) : (
+                                                  <span className="text-slate-400">NO</span>
+                                                )}
+                                              </td>
+                                              <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-bold text-slate-900">
+                                                ${log.totalPayment.toLocaleString("es-CO")} COP
+                                              </td>
+                                              <td className="py-2 px-3 whitespace-nowrap text-slate-700">
+                                                <div className="flex items-center gap-1 text-[11px]">
+                                                  <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                                  <span>{log.authorizedBy}</span>
+                                                </div>
+                                              </td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                      <tfoot className="bg-slate-100 font-bold text-slate-900">
+                                        <tr>
+                                          <td colSpan={3} className="py-2.5 px-3 text-right uppercase text-[10px]">
+                                            Subtotal Empleado:
+                                          </td>
+                                          <td className="py-2.5 px-3 text-right font-black">
+                                            {item.metrics.totalHoursWorked} hrs
+                                          </td>
+                                          <td></td>
+                                          <td className="py-2.5 px-3 text-right text-emerald-700 font-black font-mono">
+                                            ${item.metrics.totalPayment.toLocaleString("es-CO")} COP
+                                          </td>
+                                          <td></td>
+                                        </tr>
+                                      </tfoot>
+                                    </table>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
+                  <tr>
+                    <td colSpan={5} className="py-3 px-4 text-right uppercase text-[11px]">
+                      TOTAL CONSOLIDADO DEL MES:
+                    </td>
+                    <td className="py-3 px-3 text-right text-slate-900 font-black">
+                      {Math.round(totalHorasMes * 100) / 100} hrs
+                    </td>
+                    <td className="py-3 px-3 text-right text-amber-700 font-black">
+                      {Math.round(totalHorasExtrasMes * 100) / 100} hrs
+                    </td>
+                    <td className="py-3 px-3 text-right text-orange-700 font-black">
+                      {Math.round(totalHorasFestivasMes * 100) / 100} hrs
+                    </td>
+                    <td className="py-3 px-4 text-right text-emerald-700 text-sm font-black font-mono">
+                      ${totalNominaMes.toLocaleString("es-CO")} COP
+                    </td>
+                    <td colSpan={2}></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </div>
+      </>
+    )}
+  </div>
+
+      {/* Modal de Desprendible Action Fitness */}
+      {paySlipEmployee && (
+        <PaySlipModal
+          isOpen={Boolean(paySlipEmployee)}
+          onClose={() => setPaySlipEmployee(null)}
+          employee={paySlipEmployee.employee}
+          workLogs={paySlipEmployee.workLogs}
+          selectedMonth={selectedMonth}
+          selectedYear={selectedYear}
+        />
+      )}
+
+      {/* Modal Carga Masiva Excel */}
+      <BulkEmployeeUploadModal
+        isOpen={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
+        onSuccess={() => {
+          fetchConsolidatedData();
+          fetchPendingCount();
+        }}
+      />
+
+      {/* Modal Editar Colaborador */}
+      {editingEmployee && (
+        <EditEmployeeModal
+          isOpen={Boolean(editingEmployee)}
+          onClose={() => setEditingEmployee(null)}
+          onSuccess={() => {
+            fetchConsolidatedData();
+            fetchPendingCount();
+          }}
+          employee={editingEmployee}
+          locations={locations}
+        />
+      )}
+    </main>
+  );
+}

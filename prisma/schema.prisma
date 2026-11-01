@@ -1,0 +1,93 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  COACH
+  COACH_PRO
+  ASEADOR
+  ASESOR
+}
+
+enum ShiftType {
+  AM
+  PM
+  PARTIDO
+  INTERMEDIO
+}
+
+enum UserRole {
+  ADMIN
+  EMPLOYEE
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id          String     @id @default(uuid())
+  email       String     @unique
+  password    String
+  securityPin String?    // PIN de seguridad para Admin (hasheado con bcrypt)
+  role        UserRole   @default(EMPLOYEE)
+  status      UserStatus @default(PENDING)
+  employeeId  String?    @unique
+  employee    Employee?  @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Location {
+  id             String     @id @default(uuid())
+  name           String     @unique
+  costCenterCode String     // ej. '075', '046', '062', '077'
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  employees      Employee[]
+  workLogs       WorkLog[]
+}
+
+model Employee {
+  id             String     @id @default(uuid())
+  name           String
+  documentNumber String     @default("1000000000") // Cédula de ciudadanía
+  role           Role       @default(ASESOR)
+  baseSalary     Float
+  isActive       Boolean    @default(true)
+  locationId     String?
+  location       Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  user           User?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  workLogs       WorkLog[]
+}
+
+model WorkLog {
+  id           String    @id @default(uuid())
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  locationId   String?
+  location     Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  date         DateTime
+  shiftType    ShiftType
+  startTime1   String    // Bloque 1 - Hora inicio
+  endTime1     String    // Bloque 1 - Hora fin
+  startTime2   String?   // Bloque 2 - Hora inicio (opcional para PARTIDO)
+  endTime2     String?   // Bloque 2 - Hora fin (opcional para PARTIDO)
+  authorizedBy String    // Persona que autoriza
+  hoursWorked  Float     // Total horas en decimal
+  isHoliday    Boolean   @default(false)
+  isClosed     Boolean   @default(false) // Indica si la quincena está cerrada/bloqueada
+  totalPayment Float     // Total liquidado en COP
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
