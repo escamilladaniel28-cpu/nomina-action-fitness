@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { generatePayrollExcelBuffer } from "@/lib/excel";
 
@@ -9,15 +11,47 @@ const MONTH_NAMES = [
 
 export async function GET(request: Request) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: "No autorizado. Inicia sesión para exportar registros" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
-    const employeeId = searchParams.get("employeeId");
+    const paramEmployeeId = searchParams.get("employeeId");
     const month = searchParams.get("month") ? parseInt(searchParams.get("month")!, 10) : null;
     const year = searchParams.get("year") ? parseInt(searchParams.get("year")!, 10) : null;
     const locationId = searchParams.get("locationId");
 
+    // REGLA DE SEGURIDAD ESTRICTA:
+    // Si el usuario tiene rol EMPLOYEE, se ignora cualquier employeeId enviado en la URL
+    // y se fuerza de forma obligatoria su propio employeeId.
+    let targetEmployeeId = paramEmployeeId;
+    let employeeData = null;
+
+    if (session.user.role === "EMPLOYEE") {
+      if (!session.user.employeeId) {
+        return NextResponse.json(
+          { error: "Tu usuario no está vinculado a un perfil de empleado" },
+          { status: 403 }
+        );
+      }
+      targetEmployeeId = session.user.employeeId;
+      employeeData = await prisma.employee.findUnique({
+        where: { id: session.user.employeeId },
+        include: { location: true },
+      });
+    }
+
     const where: any = {};
-    if (employeeId) where.employeeId = employeeId;
-    if (locationId && locationId !== "ALL") where.locationId = locationId;
+    if (targetEmployeeId) {
+      where.employeeId = targetEmployeeId;
+    }
+    if (locationId && locationId !== "ALL" && session.user.role === "ADMIN") {
+      where.locationId = locationId;
+    }
 
     let locationObj = null;
     if (locationId && locationId !== "ALL") {
@@ -48,10 +82,18 @@ export async function GET(request: Request) {
       orderBy: { date: "asc" },
     });
 
-    const locationPrefix = locationObj ? `${locationObj.name.toUpperCase()} (C.C. ${locationObj.costCenterCode})` : "TODAS LAS SEDES (BARRANQUILLA)";
-    const buffer = generatePayrollExcelBuffer(workLogs as any, monthLabel, locationPrefix);
+    let locationPrefix = locationObj
+      ? `${locationObj.name.toUpperCase()} (C.C. ${locationObj.costCenterCode})`
+      : "TODAS LAS SEDES (BARRANQUILLA)";
 
-    const safeFilename = `${(locationObj?.name || "ACTION_FITNESS").replace(/\s+/g, "_")}_Trabajo_Suplementario_${monthLabel.replace(/\s+/g, "_")}.xlsx`;
+    let safeFilename = `${(locationObj?.name || "ACTION_FITNESS").replace(/\s+/g, "_")}_Trabajo_Suplementario_${monthLabel.replace(/\s+/g, "_")}.xlsx`;
+
+    if (session.user.role === "EMPLOYEE" && employeeData) {
+      locationPrefix = `${employeeData.name.toUpperCase()} - ${employeeData.location?.name || "ACTION FITNESS"}`;
+      safeFilename = `Planilla_${employeeData.name.replace(/\s+/g, "_")}_${monthLabel.replace(/\s+/g, "_")}.xlsx`;
+    }
+
+    const buffer = generatePayrollExcelBuffer(workLogs as any, monthLabel, locationPrefix);
 
     return new NextResponse(buffer as any, {
       status: 200,
