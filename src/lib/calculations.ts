@@ -285,3 +285,94 @@ export function calculateTransportAllowance(
     reason: `Aplica auxilio proporcional: ${effectiveDays} días x $${Math.round(dailyAllowance).toLocaleString("es-CO")}/día`,
   };
 }
+
+export interface DetailedShiftHours {
+  extraDayHours: number; // HORA EXTRA DIURNA (HED)
+  extraNightHours: number; // HORA EXTRA NOCTURNA (HEN)
+  extraHolidayDayHours: number; // HORA EXTRA DIURNA FESTIVA (HEDF)
+  extraHolidayNightHours: number; // HORA EXTRA NOCTURNA FESTIVA (HENF)
+  holidayDayHours: number; // FESTIVO (Diurno Ordinario en Festivo)
+  regularHours: number; // DIURNO ORDINARIO (en día hábil)
+  nightSurchargeHours: number; // NOCTURNO ORDINARIO (en día hábil)
+  holidayNightHours: number; // NOCTURNO FESTIVO (en festivo)
+  totalHours: number;
+}
+
+/**
+ * Desglosa las horas de un turno en las 8 columnas legales de la planilla manual de Action Fitness:
+ * - HORA EXTRA DIURNA
+ * - HORA EXTRA NOCTURNA
+ * - HORA EXTRA DIURNA FESTIVA
+ * - HORA EXTRA NOCTURNA FESTIVA
+ * - FESTIVO
+ * - DIURNO ORDINARIO
+ * - NOCTURNO ORDINARIO
+ * - NOCTURNO FESTIVO
+ */
+export function calculateDetailedShiftHours(
+  startTime1: string,
+  endTime1: string,
+  startTime2?: string | null,
+  endTime2?: string | null,
+  isHoliday: boolean = false
+): DetailedShiftHours {
+  const block1 = splitDayAndNightMinutes(startTime1, endTime1);
+  const block2 =
+    startTime2 && endTime2
+      ? splitDayAndNightMinutes(startTime2, endTime2)
+      : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+
+  const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
+  const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
+  const totalMinutes = totalDayMinutes + totalNightMinutes;
+
+  const standardMinutes = PAYROLL_CONSTANTS.STANDARD_SHIFT_HOURS * 60; // 480 min
+
+  let ordDayMinutes = 0;
+  let ordNightMinutes = 0;
+  let otDayMinutes = 0;
+  let otNightMinutes = 0;
+
+  if (totalMinutes <= standardMinutes) {
+    ordDayMinutes = totalDayMinutes;
+    ordNightMinutes = totalNightMinutes;
+  } else {
+    ordDayMinutes = Math.min(totalDayMinutes, standardMinutes);
+    ordNightMinutes = Math.min(totalNightMinutes, standardMinutes - ordDayMinutes);
+    otDayMinutes = Math.max(0, totalDayMinutes - ordDayMinutes);
+    otNightMinutes = Math.max(0, totalNightMinutes - ordNightMinutes);
+  }
+
+  const ordDayHours = Math.round((ordDayMinutes / 60) * 100) / 100;
+  const ordNightHours = Math.round((ordNightMinutes / 60) * 100) / 100;
+  const otDayHours = Math.round((otDayMinutes / 60) * 100) / 100;
+  const otNightHours = Math.round((otNightMinutes / 60) * 100) / 100;
+  const totalHours = Math.round((totalMinutes / 60) * 100) / 100;
+
+  if (isHoliday) {
+    return {
+      extraDayHours: 0,
+      extraNightHours: 0,
+      extraHolidayDayHours: otDayHours,
+      extraHolidayNightHours: otNightHours,
+      holidayDayHours: ordDayHours,
+      regularHours: 0,
+      nightSurchargeHours: 0,
+      holidayNightHours: ordNightHours,
+      totalHours,
+    };
+  }
+
+  return {
+    extraDayHours: otDayHours,
+    extraNightHours: otNightHours,
+    extraHolidayDayHours: 0,
+    extraHolidayNightHours: 0,
+    holidayDayHours: 0,
+    regularHours: ordDayHours,
+    nightSurchargeHours: ordNightHours,
+    holidayNightHours: 0,
+    totalHours,
+  };
+}
+

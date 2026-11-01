@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { WorkLog } from "@/types/payroll";
-import { calculateShiftWithTimes, splitDayAndNightMinutes } from "./calculations";
+import { calculateDetailedShiftHours } from "./calculations";
 
 export function generatePayrollExcelBuffer(
   workLogs: WorkLog[],
@@ -12,34 +12,37 @@ export function generatePayrollExcelBuffer(
   const subTitleRow = [`PERÍODO: ${monthLabel.toUpperCase()}`];
   const emptyRow: string[] = [];
 
-  // Columnas exactas legales separadas con Centro de Costos / Sede
+  // 15 Columnas exactas de la planilla física oficial de Action Fitness
   const headers = [
     "Fecha",
-    "Sede (Centro de Costos)",
-    "Nombre",
+    "Nombre del Colaborador",
     "Cédula",
     "Hora Entrada",
     "Hora Salida",
-    "Actividad (Rol)",
-    "HED (Extras Diurnas)",
-    "HEN (Extras Nocturnas)",
-    "RN (Recargo Nocturno)",
-    "Festivo",
-    "Total Horas",
-    "Total a Pagar (COP)",
+    "Actividad Desarrollada (Cargo)",
+    "HORA EXTRA DIURNA",
+    "HORA EXTRA NOCTURNA",
+    "HORA EXTRA DIURNA FESTIVA",
+    "HORA EXTRA NOCTURNA FESTIVA",
+    "FESTIVO",
+    "DIURNO ORDINARIO",
+    "NOCTURNO ORDINARIO",
+    "NOCTURNO FESTIVO",
     "Persona que Autoriza",
   ];
 
   const rows: (string | number)[][] = [titleRow, subTitleRow, emptyRow, headers];
 
-  let totalHED = 0;
-  let totalHEN = 0;
-  let totalRN = 0;
-  let totalFestivo = 0;
-  let totalHoras = 0;
-  let totalPago = 0;
+  let sumExtraDay = 0;
+  let sumExtraNight = 0;
+  let sumExtraHolidayDay = 0;
+  let sumExtraHolidayNight = 0;
+  let sumHolidayDay = 0;
+  let sumRegular = 0;
+  let sumNightSurcharge = 0;
+  let sumHolidayNight = 0;
 
-  workLogs.forEach((log) => {
+  workLogs.forEach((log: any) => {
     const isPartido = log.shiftType === "PARTIDO";
     const horaEntrada = isPartido
       ? `${log.startTime1} - ${log.endTime1} / ${log.startTime2} - ${log.endTime2}`
@@ -48,9 +51,8 @@ export function generatePayrollExcelBuffer(
       ? `${log.endTime1} / ${log.endTime2}`
       : log.endTime1;
 
-    const salary = log.employee?.baseSalary || 1750905;
-    const calc = calculateShiftWithTimes(
-      salary,
+    // Cálculo dinámico de las 8 categorías legales exactas de horas
+    const hours = calculateDetailedShiftHours(
       log.startTime1,
       log.endTime1,
       isPartido ? log.startTime2 : null,
@@ -58,65 +60,45 @@ export function generatePayrollExcelBuffer(
       log.isHoliday
     );
 
-    // Desglose de minutos diurnos y nocturnos para separar HED y HEN
-    const block1 = splitDayAndNightMinutes(log.startTime1, log.endTime1);
-    const block2 =
-      isPartido && log.startTime2 && log.endTime2
-        ? splitDayAndNightMinutes(log.startTime2, log.endTime2)
-        : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+    // Usa las propiedades del log si existen, o el cálculo dinámico del motor
+    const extraDayHours = log.extraDayHours ?? hours.extraDayHours;
+    const extraNightHours = log.extraNightHours ?? hours.extraNightHours;
+    const extraHolidayDayHours = log.extraHolidayDayHours ?? hours.extraHolidayDayHours;
+    const extraHolidayNightHours = log.extraHolidayNightHours ?? hours.extraHolidayNightHours;
+    const holidayDayHours = log.holidayDayHours ?? hours.holidayDayHours;
+    const regularHours = log.regularHours ?? hours.regularHours;
+    const nightSurchargeHours = log.nightSurchargeHours ?? hours.nightSurchargeHours;
+    const holidayNightHours = log.holidayNightHours ?? hours.holidayNightHours;
 
-    const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
-    const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
-    const standardMinutes = 480; // 8 horas ordinarias máximas
-
-    let regDayMinutes = 0;
-    let regNightMinutes = 0;
-    if (calc.totalMinutes <= standardMinutes) {
-      regDayMinutes = totalDayMinutes;
-      regNightMinutes = totalNightMinutes;
-    } else {
-      regDayMinutes = Math.min(totalDayMinutes, standardMinutes);
-      regNightMinutes = Math.min(totalNightMinutes, standardMinutes - regDayMinutes);
-    }
-
-    const otDayMinutes = Math.max(0, totalDayMinutes - regDayMinutes);
-    const otNightMinutes = Math.max(0, totalNightMinutes - regNightMinutes);
-
-    const hed = Math.round((otDayMinutes / 60) * 100) / 100;
-    const hen = Math.round((otNightMinutes / 60) * 100) / 100;
-    const rn = calc.regularNightHours; // Recargo Nocturno Ordinario (ej. 2h en turno PM)
-    const festivo = log.isHoliday ? log.hoursWorked : 0;
-
-    totalHED += hed;
-    totalHEN += hen;
-    totalRN += rn;
-    totalFestivo += festivo;
-    totalHoras += log.hoursWorked;
-    totalPago += log.totalPayment;
-
-    const sedeName = log.location?.name || log.employee?.location?.name || "CC Viva";
-    const costCenter = log.location?.costCenterCode || log.employee?.location?.costCenterCode || "046";
-    const sedeLabel = `${sedeName} (${costCenter})`;
+    sumExtraDay += extraDayHours;
+    sumExtraNight += extraNightHours;
+    sumExtraHolidayDay += extraHolidayDayHours;
+    sumExtraHolidayNight += extraHolidayNightHours;
+    sumHolidayDay += holidayDayHours;
+    sumRegular += regularHours;
+    sumNightSurcharge += nightSurchargeHours;
+    sumHolidayNight += holidayNightHours;
 
     rows.push([
       new Date(log.date).toLocaleDateString("es-CO", { timeZone: "UTC" }),
-      sedeLabel,
       log.employee?.name || "N/A",
       log.employee?.documentNumber || "N/A",
       horaEntrada,
       horaSalida,
       log.employee?.role || "N/A",
-      hed > 0 ? hed : "-",
-      hen > 0 ? hen : "-",
-      rn > 0 ? rn : "-",
-      log.isHoliday ? `${log.hoursWorked} (1.90x)` : "-",
-      log.hoursWorked,
-      log.totalPayment,
-      log.authorizedBy,
+      extraDayHours > 0 ? extraDayHours : "-",
+      extraNightHours > 0 ? extraNightHours : "-",
+      extraHolidayDayHours > 0 ? extraHolidayDayHours : "-",
+      extraHolidayNightHours > 0 ? extraHolidayNightHours : "-",
+      holidayDayHours > 0 ? holidayDayHours : "-",
+      regularHours > 0 ? regularHours : "-",
+      nightSurchargeHours > 0 ? nightSurchargeHours : "-",
+      holidayNightHours > 0 ? holidayNightHours : "-",
+      log.authorizedBy || "-",
     ]);
   });
 
-  // Fila de totales
+  // Fila de totales al final de la planilla
   rows.push([
     "TOTALES",
     "-",
@@ -124,38 +106,40 @@ export function generatePayrollExcelBuffer(
     "-",
     "-",
     "-",
-    "-",
-    Math.round(totalHED * 100) / 100,
-    Math.round(totalHEN * 100) / 100,
-    Math.round(totalRN * 100) / 100,
-    totalFestivo > 0 ? `${Math.round(totalFestivo * 100) / 100} hrs` : "-",
-    Math.round(totalHoras * 100) / 100,
-    totalPago,
+    sumExtraDay > 0 ? Math.round(sumExtraDay * 100) / 100 : "-",
+    sumExtraNight > 0 ? Math.round(sumExtraNight * 100) / 100 : "-",
+    sumExtraHolidayDay > 0 ? Math.round(sumExtraHolidayDay * 100) / 100 : "-",
+    sumExtraHolidayNight > 0 ? Math.round(sumExtraHolidayNight * 100) / 100 : "-",
+    sumHolidayDay > 0 ? Math.round(sumHolidayDay * 100) / 100 : "-",
+    sumRegular > 0 ? Math.round(sumRegular * 100) / 100 : "-",
+    sumNightSurcharge > 0 ? Math.round(sumNightSurcharge * 100) / 100 : "-",
+    sumHolidayNight > 0 ? Math.round(sumHolidayNight * 100) / 100 : "-",
     "-",
   ]);
 
   const worksheet = XLSX.utils.aoa_to_sheet(rows);
 
-  // Anchos de columnas
+  // Anchos de columna óptimos
   worksheet["!cols"] = [
-    { wch: 13 }, // Fecha
-    { wch: 25 }, // Sede (Centro de Costos)
-    { wch: 25 }, // Nombre
-    { wch: 15 }, // Cédula
-    { wch: 28 }, // Hora Entrada (permite ver bloques partidos)
-    { wch: 16 }, // Hora Salida
-    { wch: 16 }, // Actividad (Rol)
-    { wch: 18 }, // HED
-    { wch: 18 }, // HEN
-    { wch: 18 }, // RN (Recargo Nocturno)
-    { wch: 15 }, // Festivo
-    { wch: 14 }, // Total Horas
-    { wch: 20 }, // Total a Pagar
-    { wch: 26 }, // Persona que Autoriza
+    { wch: 13 }, // 1. Fecha
+    { wch: 28 }, // 2. Nombre del Colaborador
+    { wch: 15 }, // 3. Cédula
+    { wch: 28 }, // 4. Hora Entrada
+    { wch: 16 }, // 5. Hora Salida
+    { wch: 20 }, // 6. Actividad Desarrollada (Cargo)
+    { wch: 20 }, // 7. HORA EXTRA DIURNA
+    { wch: 20 }, // 8. HORA EXTRA NOCTURNA
+    { wch: 24 }, // 9. HORA EXTRA DIURNA FESTIVA
+    { wch: 26 }, // 10. HORA EXTRA NOCTURNA FESTIVA
+    { wch: 14 }, // 11. FESTIVO
+    { wch: 20 }, // 12. DIURNO ORDINARIO
+    { wch: 22 }, // 13. NOCTURNO ORDINARIO
+    { wch: 20 }, // 14. NOCTURNO FESTIVO
+    { wch: 26 }, // 15. Persona que Autoriza
   ];
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Trabajo Suplementario");
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Planilla Action Fitness");
 
   return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
 }

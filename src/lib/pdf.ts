@@ -1,95 +1,119 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { WorkLog } from "@/types/payroll";
+import { calculateDetailedShiftHours } from "./calculations";
 
 export function generatePayrollPDF(
   workLogs: WorkLog[],
   monthLabel: string = "Octubre 2026",
   locationTitle: string = "ACTION FITNESS BARRANQUILLA"
 ) {
-  // Orientación horizontal (landscape) para acomodar cómodamente las columnas requeridas
+  // Orientación horizontal (landscape) para acomodar cómodamente las 15 columnas
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "pt",
     format: "a4",
   });
 
-  // Título institucional con sede / centro de costos
+  // Título institucional
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.setTextColor(15, 23, 42); // slate-900
-  doc.text(`${locationTitle.toUpperCase()} - REGISTRO DE TRABAJO SUPLEMENTARIO`, 40, 38);
+  doc.text(`${locationTitle.toUpperCase()} - REGISTRO DE TRABAJO SUPLEMENTARIO`, 40, 36);
 
   // Subtítulo con período
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setTextColor(71, 85, 105); // slate-600
-  doc.text(`MES: ${monthLabel.toUpperCase()}`, 40, 54);
+  doc.text(`PERÍODO: ${monthLabel.toUpperCase()}`, 40, 50);
 
   // Fecha de generación
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184); // slate-400
-  doc.text(`Fecha de emisión: ${new Date().toLocaleDateString("es-CO")}`, 40, 66);
+  doc.text(`Fecha de emisión: ${new Date().toLocaleDateString("es-CO")}`, 40, 62);
 
-  // Definición de columnas con Sede / Centro de Costos
+  // 15 Columnas exactas de la planilla manual de Action Fitness
   const tableHeaders = [
     [
       "Fecha",
-      "Sede (C.C.)",
       "Nombre",
       "Cédula",
-      "Hora Entrada",
-      "Hora Salida",
-      "Rol",
+      "Entrada",
+      "Salida",
+      "Cargo",
       "HED",
       "HEN",
-      "Festivo",
-      "Total Horas",
-      "Total a Pagar",
-      "Persona que Autoriza",
+      "HEDF",
+      "HENF",
+      "FEST.",
+      "DIURNO",
+      "NOCT.",
+      "NOCT.F",
+      "Autorizado Por",
     ],
   ];
 
-  let totalHED = 0;
-  let totalHEN = 0;
-  let totalHoras = 0;
-  let totalPago = 0;
+  let sumExtraDay = 0;
+  let sumExtraNight = 0;
+  let sumExtraHolidayDay = 0;
+  let sumExtraHolidayNight = 0;
+  let sumHolidayDay = 0;
+  let sumRegular = 0;
+  let sumNightSurcharge = 0;
+  let sumHolidayNight = 0;
 
-  const tableBody = workLogs.map((log) => {
+  const tableBody = workLogs.map((log: any) => {
     const isPartido = log.shiftType === "PARTIDO";
     const horaEntrada = isPartido
-      ? `${log.startTime1} - ${log.endTime1} / ${log.startTime2} - ${log.endTime2}`
+      ? `${log.startTime1}-${log.endTime1}/${log.startTime2}-${log.endTime2}`
       : log.startTime1;
     const horaSalida = isPartido
-      ? `${log.endTime1} / ${log.endTime2}`
+      ? `${log.endTime1}/${log.endTime2}`
       : log.endTime1;
 
-    const hed = log.hoursWorked > 8 ? Math.round((log.hoursWorked - 8) * 100) / 100 : 0;
-    const hen = 0;
+    const hours = calculateDetailedShiftHours(
+      log.startTime1,
+      log.endTime1,
+      isPartido ? log.startTime2 : null,
+      isPartido ? log.endTime2 : null,
+      log.isHoliday
+    );
 
-    totalHED += hed;
-    totalHEN += hen;
-    totalHoras += log.hoursWorked;
-    totalPago += log.totalPayment;
+    const extraDayHours = log.extraDayHours ?? hours.extraDayHours;
+    const extraNightHours = log.extraNightHours ?? hours.extraNightHours;
+    const extraHolidayDayHours = log.extraHolidayDayHours ?? hours.extraHolidayDayHours;
+    const extraHolidayNightHours = log.extraHolidayNightHours ?? hours.extraHolidayNightHours;
+    const holidayDayHours = log.holidayDayHours ?? hours.holidayDayHours;
+    const regularHours = log.regularHours ?? hours.regularHours;
+    const nightSurchargeHours = log.nightSurchargeHours ?? hours.nightSurchargeHours;
+    const holidayNightHours = log.holidayNightHours ?? hours.holidayNightHours;
 
-    const sedeName = log.location?.name || log.employee?.location?.name || "CC Viva";
-    const costCenter = log.location?.costCenterCode || log.employee?.location?.costCenterCode || "046";
+    sumExtraDay += extraDayHours;
+    sumExtraNight += extraNightHours;
+    sumExtraHolidayDay += extraHolidayDayHours;
+    sumExtraHolidayNight += extraHolidayNightHours;
+    sumHolidayDay += holidayDayHours;
+    sumRegular += regularHours;
+    sumNightSurcharge += nightSurchargeHours;
+    sumHolidayNight += holidayNightHours;
 
     return [
       new Date(log.date).toLocaleDateString("es-CO", { timeZone: "UTC" }),
-      `${sedeName} (${costCenter})`,
       log.employee?.name || "N/A",
       log.employee?.documentNumber || "N/A",
       horaEntrada,
       horaSalida,
       log.employee?.role || "N/A",
-      hed > 0 ? `${hed}h` : "-",
-      hen > 0 ? `${hen}h` : "-",
-      log.isHoliday ? "SÍ (1.90x)" : "NO",
-      `${log.hoursWorked} hrs`,
-      `$${log.totalPayment.toLocaleString("es-CO")}`,
-      log.authorizedBy,
+      extraDayHours > 0 ? extraDayHours : "-",
+      extraNightHours > 0 ? extraNightHours : "-",
+      extraHolidayDayHours > 0 ? extraHolidayDayHours : "-",
+      extraHolidayNightHours > 0 ? extraHolidayNightHours : "-",
+      holidayDayHours > 0 ? holidayDayHours : "-",
+      regularHours > 0 ? regularHours : "-",
+      nightSurchargeHours > 0 ? nightSurchargeHours : "-",
+      holidayNightHours > 0 ? holidayNightHours : "-",
+      log.authorizedBy || "-",
     ];
   });
 
@@ -102,12 +126,14 @@ export function generatePayrollPDF(
       "-",
       "-",
       "-",
-      "-",
-      totalHED > 0 ? `${Math.round(totalHED * 100) / 100}h` : "-",
-      totalHEN > 0 ? `${Math.round(totalHEN * 100) / 100}h` : "-",
-      "-",
-      `${Math.round(totalHoras * 100) / 100} hrs`,
-      `$${totalPago.toLocaleString("es-CO")}`,
+      sumExtraDay > 0 ? Math.round(sumExtraDay * 100) / 100 : "-",
+      sumExtraNight > 0 ? Math.round(sumExtraNight * 100) / 100 : "-",
+      sumExtraHolidayDay > 0 ? Math.round(sumExtraHolidayDay * 100) / 100 : "-",
+      sumExtraHolidayNight > 0 ? Math.round(sumExtraHolidayNight * 100) / 100 : "-",
+      sumHolidayDay > 0 ? Math.round(sumHolidayDay * 100) / 100 : "-",
+      sumRegular > 0 ? Math.round(sumRegular * 100) / 100 : "-",
+      sumNightSurcharge > 0 ? Math.round(sumNightSurcharge * 100) / 100 : "-",
+      sumHolidayNight > 0 ? Math.round(sumHolidayNight * 100) / 100 : "-",
       "-",
     ],
   ];
@@ -116,12 +142,13 @@ export function generatePayrollPDF(
     head: tableHeaders,
     body: tableBody,
     foot: tableFooter,
-    startY: 75,
+    startY: 72,
     theme: "grid",
     styles: {
-      fontSize: 8,
-      cellPadding: 4,
+      fontSize: 7,
+      cellPadding: 3,
       valign: "middle",
+      halign: "center",
       overflow: "linebreak",
       font: "helvetica",
     },
@@ -137,22 +164,25 @@ export function generatePayrollPDF(
       fontStyle: "bold",
     },
     columnStyles: {
-      0: { cellWidth: 50, halign: "center" }, // Fecha
-      1: { cellWidth: 95 },                   // Nombre
-      2: { cellWidth: 60, halign: "center" }, // Cédula
-      3: { cellWidth: 125, halign: "center" },// Hora Entrada (con turno partido)
-      4: { cellWidth: 65, halign: "center" }, // Hora Salida
-      5: { cellWidth: 60, halign: "center" }, // Rol
-      6: { cellWidth: 40, halign: "center" }, // HED
-      7: { cellWidth: 35, halign: "center" }, // HEN
-      8: { cellWidth: 55, halign: "center" }, // Festivo
-      9: { cellWidth: 50, halign: "center" }, // Total Horas
-      10: { cellWidth: 70, halign: "right" }, // Total a Pagar
-      11: { cellWidth: 90 },                  // Persona que Autoriza
+      0: { cellWidth: 48 }, // Fecha
+      1: { cellWidth: 95, halign: "left" }, // Nombre
+      2: { cellWidth: 54 }, // Cédula
+      3: { cellWidth: 68 }, // Entrada
+      4: { cellWidth: 48 }, // Salida
+      5: { cellWidth: 48 }, // Cargo
+      6: { cellWidth: 32 }, // HED
+      7: { cellWidth: 32 }, // HEN
+      8: { cellWidth: 35 }, // HEDF
+      9: { cellWidth: 35 }, // HENF
+      10: { cellWidth: 38 }, // FESTIVO
+      11: { cellWidth: 46 }, // DIURNO ORD.
+      12: { cellWidth: 44 }, // NOCT. ORD.
+      13: { cellWidth: 44 }, // NOCT. FEST.
+      14: { cellWidth: 70, halign: "left" }, // Autorizado Por
     },
-    margin: { top: 40, right: 30, bottom: 40, left: 30 },
+    margin: { top: 35, right: 25, bottom: 35, left: 25 },
   });
 
-  const fileName = `VIVA_BARRANQUILLA_Trabajo_Suplementario_${monthLabel.replace(/\s+/g, "_")}.pdf`;
+  const fileName = `${(locationTitle || "ACTION_FITNESS").replace(/\s+/g, "_")}_Trabajo_Suplementario_${monthLabel.replace(/\s+/g, "_")}.pdf`;
   doc.save(fileName);
 }
