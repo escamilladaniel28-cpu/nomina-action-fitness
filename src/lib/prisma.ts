@@ -10,4 +10,5 @@ export const prisma =
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// En entornos serverless (Vercel), reutilizar el cliente en el contenedor para evitar saturar el pool de conexiones
+globalForPrisma.prisma = prisma;

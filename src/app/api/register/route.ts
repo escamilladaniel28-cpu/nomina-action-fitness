@@ -81,6 +81,11 @@ export async function POST(request: Request) {
     // 5. Asignar salario base automáticamente según el rol seleccionado
     const assignedSalary = getBaseSalaryByRole(cleanRole);
 
+    // Buscar sede por defecto para vincular al colaborador
+    const defaultLocation =
+      (await prisma.location.findUnique({ where: { name: "CC Viva" } })) ||
+      (await prisma.location.findFirst());
+
     // 6. Crear el Employee con el salario del rol y el User con status: PENDING
     const result = await prisma.$transaction(async (tx) => {
       const employee = await tx.employee.create({
@@ -89,6 +94,7 @@ export async function POST(request: Request) {
           documentNumber: cleanDoc,
           role: cleanRole as Role,
           baseSalary: assignedSalary, // Salario asignado automáticamente según el rol
+          locationId: defaultLocation?.id || null,
         },
       });
 
@@ -126,8 +132,9 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error("Error en registro de usuario:", error);
+    const errorMessage = error?.message || String(error) || "Error interno al procesar el registro";
     return NextResponse.json(
-      { error: "Ocurrió un error al procesar el registro" },
+      { error: errorMessage },
       { status: 500 }
     );
   }

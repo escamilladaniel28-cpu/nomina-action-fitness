@@ -49,14 +49,21 @@ export default function RegisterPage() {
         }),
       });
 
-      const data = await res.json();
+      let data: any = {};
+      const rawText = await res.text();
+      try {
+        data = JSON.parse(rawText);
+      } catch (parseErr) {
+        data = { error: `Error ${res.status}: ${rawText.slice(0, 150)}` };
+      }
 
       if (!res.ok) {
-        throw new Error(data.error || "Error al procesar el registro");
+        throw new Error(data.error || data.message || `Error del servidor (código ${res.status})`);
       }
 
       setSuccess(data.message || "Registro completado con éxito");
     } catch (err: any) {
+      console.error("Error al registrarse:", err);
       setError(err?.message || "Ocurrió un error inesperado al registrarte");
     } finally {
       setLoading(false);
@@ -137,9 +144,12 @@ export default function RegisterPage() {
 
               {/* Mensaje de Error */}
               {error && (
-                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2 animate-in fade-in">
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                  <span className="font-semibold">{error}</span>
+                <div className="p-3.5 bg-red-50 border-2 border-red-300 text-red-800 rounded-xl text-xs flex items-start gap-2.5 animate-in fade-in shadow-xs">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 w-full">
+                    <p className="font-bold text-red-900">No se pudo completar el registro:</p>
+                    <p className="font-medium text-red-800 break-words leading-relaxed">{error}</p>
+                  </div>
                 </div>
               )}
 
