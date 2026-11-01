@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import { WorkLog } from "@/types/payroll";
+import { calculateShiftWithTimes, splitDayAndNightMinutes } from "./calculations";
 
 export function generatePayrollExcelBuffer(
   workLogs: WorkLog[],
@@ -11,7 +12,7 @@ export function generatePayrollExcelBuffer(
   const subTitleRow = [`PERÍODO: ${monthLabel.toUpperCase()}`];
   const emptyRow: string[] = [];
 
-  // Columnas exactas solicitadas con Centro de Costos / Sede
+  // Columnas exactas legales separadas con Centro de Costos / Sede
   const headers = [
     "Fecha",
     "Sede (Centro de Costos)",
@@ -20,11 +21,12 @@ export function generatePayrollExcelBuffer(
     "Hora Entrada",
     "Hora Salida",
     "Actividad (Rol)",
-    "HED (Horas Extras Diurnas)",
-    "HEN (Nocturnas)",
+    "HED (Extras Diurnas)",
+    "HEN (Extras Nocturnas)",
+    "RN (Recargo Nocturno)",
     "Festivo",
     "Total Horas",
-    "Total a Pagar",
+    "Total a Pagar (COP)",
     "Persona que Autoriza",
   ];
 
@@ -32,6 +34,8 @@ export function generatePayrollExcelBuffer(
 
   let totalHED = 0;
   let totalHEN = 0;
+  let totalRN = 0;
+  let totalFestivo = 0;
   let totalHoras = 0;
   let totalPago = 0;
 
@@ -44,11 +48,49 @@ export function generatePayrollExcelBuffer(
       ? `${log.endTime1} / ${log.endTime2}`
       : log.endTime1;
 
-    const hed = log.hoursWorked > 8 ? Math.round((log.hoursWorked - 8) * 100) / 100 : 0;
-    const hen = 0; // Turnos diurnos estándar; si supera jornada nocturna se registraría aquí
+    const salary = log.employee?.baseSalary || 1750905;
+    const calc = calculateShiftWithTimes(
+      salary,
+      log.startTime1,
+      log.endTime1,
+      isPartido ? log.startTime2 : null,
+      isPartido ? log.endTime2 : null,
+      log.isHoliday
+    );
+
+    // Desglose de minutos diurnos y nocturnos para separar HED y HEN
+    const block1 = splitDayAndNightMinutes(log.startTime1, log.endTime1);
+    const block2 =
+      isPartido && log.startTime2 && log.endTime2
+        ? splitDayAndNightMinutes(log.startTime2, log.endTime2)
+        : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+
+    const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
+    const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
+    const standardMinutes = 480; // 8 horas ordinarias máximas
+
+    let regDayMinutes = 0;
+    let regNightMinutes = 0;
+    if (calc.totalMinutes <= standardMinutes) {
+      regDayMinutes = totalDayMinutes;
+      regNightMinutes = totalNightMinutes;
+    } else {
+      regDayMinutes = Math.min(totalDayMinutes, standardMinutes);
+      regNightMinutes = Math.min(totalNightMinutes, standardMinutes - regDayMinutes);
+    }
+
+    const otDayMinutes = Math.max(0, totalDayMinutes - regDayMinutes);
+    const otNightMinutes = Math.max(0, totalNightMinutes - regNightMinutes);
+
+    const hed = Math.round((otDayMinutes / 60) * 100) / 100;
+    const hen = Math.round((otNightMinutes / 60) * 100) / 100;
+    const rn = calc.regularNightHours; // Recargo Nocturno Ordinario (ej. 2h en turno PM)
+    const festivo = log.isHoliday ? log.hoursWorked : 0;
 
     totalHED += hed;
     totalHEN += hen;
+    totalRN += rn;
+    totalFestivo += festivo;
     totalHoras += log.hoursWorked;
     totalPago += log.totalPayment;
 
@@ -66,7 +108,8 @@ export function generatePayrollExcelBuffer(
       log.employee?.role || "N/A",
       hed > 0 ? hed : "-",
       hen > 0 ? hen : "-",
-      log.isHoliday ? "SÍ (1.90x)" : "NO",
+      rn > 0 ? rn : "-",
+      log.isHoliday ? `${log.hoursWorked} (1.90x)` : "-",
       log.hoursWorked,
       log.totalPayment,
       log.authorizedBy,
@@ -84,7 +127,8 @@ export function generatePayrollExcelBuffer(
     "-",
     Math.round(totalHED * 100) / 100,
     Math.round(totalHEN * 100) / 100,
-    "-",
+    Math.round(totalRN * 100) / 100,
+    totalFestivo > 0 ? `${Math.round(totalFestivo * 100) / 100} hrs` : "-",
     Math.round(totalHoras * 100) / 100,
     totalPago,
     "-",
@@ -95,16 +139,18 @@ export function generatePayrollExcelBuffer(
   // Anchos de columnas
   worksheet["!cols"] = [
     { wch: 13 }, // Fecha
+    { wch: 25 }, // Sede (Centro de Costos)
     { wch: 25 }, // Nombre
     { wch: 15 }, // Cédula
-    { wch: 32 }, // Hora Entrada (permite ver bloque partido)
+    { wch: 28 }, // Hora Entrada (permite ver bloques partidos)
     { wch: 16 }, // Hora Salida
     { wch: 16 }, // Actividad (Rol)
     { wch: 18 }, // HED
-    { wch: 16 }, // HEN
-    { wch: 14 }, // Festivo
+    { wch: 18 }, // HEN
+    { wch: 18 }, // RN (Recargo Nocturno)
+    { wch: 15 }, // Festivo
     { wch: 14 }, // Total Horas
-    { wch: 18 }, // Total a Pagar
+    { wch: 20 }, // Total a Pagar
     { wch: 26 }, // Persona que Autoriza
   ];
 

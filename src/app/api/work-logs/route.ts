@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { calculateShiftWithTimes } from "@/lib/calculations";
 import {
   EXACT_SHIFTS,
+  getShiftScheduleForDate,
   ShiftTypeValue,
   isColombianHolidayOrSunday,
   isPartidoAllowedOnDate,
@@ -202,7 +203,7 @@ export async function POST(request: Request) {
     const holidayCheck = isColombianHolidayOrSunday(date);
     const resolvedIsHoliday = holidayCheck.isHoliday;
 
-    const defaults = EXACT_SHIFTS[shiftType as ShiftTypeValue];
+    const defaults = getShiftScheduleForDate(shiftType as ShiftTypeValue, date);
     const s1 = startTime1 || defaults.startTime1;
     const e1 = endTime1 || defaults.endTime1;
     const s2 = shiftType === "PARTIDO" ? (startTime2 || defaults.startTime2 || null) : null;

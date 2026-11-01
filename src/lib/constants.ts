@@ -264,3 +264,29 @@ export function isPartidoAllowedOnDate(dateInput: string | Date): {
   return { allowed: true };
 }
 
+/**
+ * Retorna el horario predeterminado para un tipo de turno y una fecha específica.
+ * Regla operativa de Action Fitness:
+ * - En días hábiles (lunes a viernes no festivos): Turno AM inicia a las 05:00 (05:00 a 13:00 - 8 horas).
+ * - En sábados, domingos y festivos oficiales: Turno AM inicia a las 07:00 (07:00 a 15:00 - 8 horas).
+ */
+export function getShiftScheduleForDate(
+  shiftType: ShiftTypeValue,
+  dateInput: string | Date
+): ShiftSchedule {
+  const base = EXACT_SHIFTS[shiftType];
+  if (shiftType === "AM") {
+    const check = isColombianHolidayOrSunday(dateInput);
+    if (check.isSaturday || check.isSunday || check.isHoliday) {
+      return {
+        ...base,
+        startTime1: "07:00",
+        endTime1: "15:00",
+        label: "AM (07:00 a 15:00 - 8 horas [Fin de semana / Festivo])",
+      };
+    }
+  }
+  return base;
+}
+
+

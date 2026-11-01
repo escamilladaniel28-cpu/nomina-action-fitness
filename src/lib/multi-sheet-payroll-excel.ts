@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { Employee, WorkLog } from "@/types/payroll";
-import { calculateTransportAllowance } from "./calculations";
+import { calculateTransportAllowance, calculateShiftWithTimes, splitDayAndNightMinutes } from "./calculations";
 
 export interface PeriodInfo {
   year: number;
@@ -288,7 +288,9 @@ export function generateCompanyPayrollMultiSheetExcel(
       "Entrada 2 (Partido)",
       "Salida 2 (Partido)",
       "Horas Trabajadas",
-      "Horas Extras (>8h)",
+      "HED (Extras Diurnas)",
+      "HEN (Extras Nocturnas)",
+      "RN (Recargo Nocturno)",
       "¿Festivo/Dominical?",
       "Estado Quincena",
       "Autorizado Por",
@@ -297,6 +299,8 @@ export function generateCompanyPayrollMultiSheetExcel(
 
     let empTotalHoras = 0;
     let empTotalHED = 0;
+    let empTotalHEN = 0;
+    let empTotalRN = 0;
     let empTotalPago = 0;
 
     if (empLogs.length === 0) {
@@ -309,6 +313,8 @@ export function generateCompanyPayrollMultiSheetExcel(
         "-",
         0,
         0,
+        0,
+        0,
         "-",
         "Abierto",
         "-",
@@ -316,12 +322,47 @@ export function generateCompanyPayrollMultiSheetExcel(
       ]);
     } else {
       empLogs.forEach((log) => {
-        const hed =
-          log.hoursWorked > 8
-            ? Math.round((log.hoursWorked - 8) * 100) / 100
-            : 0;
+        const isPartido = log.shiftType === "PARTIDO";
+        const calc = calculateShiftWithTimes(
+          emp.baseSalary,
+          log.startTime1,
+          log.endTime1,
+          isPartido ? log.startTime2 : null,
+          isPartido ? log.endTime2 : null,
+          log.isHoliday
+        );
+
+        const block1 = splitDayAndNightMinutes(log.startTime1, log.endTime1);
+        const block2 =
+          isPartido && log.startTime2 && log.endTime2
+            ? splitDayAndNightMinutes(log.startTime2, log.endTime2)
+            : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+
+        const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
+        const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
+        const standardMinutes = 480;
+
+        let regDayMinutes = 0;
+        let regNightMinutes = 0;
+        if (calc.totalMinutes <= standardMinutes) {
+          regDayMinutes = totalDayMinutes;
+          regNightMinutes = totalNightMinutes;
+        } else {
+          regDayMinutes = Math.min(totalDayMinutes, standardMinutes);
+          regNightMinutes = Math.min(totalNightMinutes, standardMinutes - regDayMinutes);
+        }
+
+        const otDayMinutes = Math.max(0, totalDayMinutes - regDayMinutes);
+        const otNightMinutes = Math.max(0, totalNightMinutes - regNightMinutes);
+
+        const hed = Math.round((otDayMinutes / 60) * 100) / 100;
+        const hen = Math.round((otNightMinutes / 60) * 100) / 100;
+        const rn = calc.regularNightHours;
+
         empTotalHoras += log.hoursWorked;
         empTotalHED += hed;
+        empTotalHEN += hen;
+        empTotalRN += rn;
         empTotalPago += log.totalPayment;
 
         empRows.push([
@@ -333,6 +374,8 @@ export function generateCompanyPayrollMultiSheetExcel(
           log.endTime2 || "-",
           log.hoursWorked,
           hed > 0 ? hed : "-",
+          hen > 0 ? hen : "-",
+          rn > 0 ? rn : "-",
           log.isHoliday ? "SÍ (1.90x)" : "NO",
           log.isClosed ? "🔒 CERRADO" : "ABIERTO",
           log.authorizedBy,
@@ -350,6 +393,8 @@ export function generateCompanyPayrollMultiSheetExcel(
       "-",
       Math.round(empTotalHoras * 100) / 100,
       Math.round(empTotalHED * 100) / 100,
+      Math.round(empTotalHEN * 100) / 100,
+      Math.round(empTotalRN * 100) / 100,
       "-",
       "-",
       "-",
@@ -365,11 +410,13 @@ export function generateCompanyPayrollMultiSheetExcel(
       { wch: 18 }, // Entrada 2
       { wch: 18 }, // Salida 2
       { wch: 16 }, // Horas Trabajadas
-      { wch: 18 }, // Horas Extras
+      { wch: 18 }, // HED
+      { wch: 18 }, // HEN
+      { wch: 18 }, // RN
       { wch: 18 }, // Festivo
       { wch: 16 }, // Estado
-      { wch: 24 }, // Autorizado Por
-      { wch: 22 }, // Total Pago
+      { wch: 22 }, // Autorizado
+      { wch: 20 }, // Total Pago
     ];
 
     XLSX.utils.book_append_sheet(workbook, empSheet, candidateName);

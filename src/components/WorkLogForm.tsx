@@ -5,6 +5,7 @@ import { Employee } from "@/types/payroll";
 import {
   ShiftTypeValue,
   EXACT_SHIFTS,
+  getShiftScheduleForDate,
   isColombianHolidayOrSunday,
   isPartidoAllowedOnDate,
   PAYROLL_CONSTANTS,
@@ -35,9 +36,8 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   const [baseSalary, setBaseSalary] = useState<number>(0);
   const [locations, setLocations] = useState<Array<{ id: string; name: string; costCenterCode: string }>>([]);
   const [locationId, setLocationId] = useState<string>("");
-  const [date, setDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
-  );
+  const initialDate = new Date().toISOString().split("T")[0];
+  const [date, setDate] = useState<string>(initialDate);
   const [shiftType, setShiftType] = useState<ShiftTypeValue>("AM");
 
   // Cargar Sedes disponibles
@@ -56,8 +56,9 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   }, []);
 
   // Bloque 1 de Horas
-  const [startTime1, setStartTime1] = useState<string>(EXACT_SHIFTS.AM.startTime1);
-  const [endTime1, setEndTime1] = useState<string>(EXACT_SHIFTS.AM.endTime1);
+  const initialSchedule = getShiftScheduleForDate("AM", initialDate);
+  const [startTime1, setStartTime1] = useState<string>(initialSchedule.startTime1);
+  const [endTime1, setEndTime1] = useState<string>(initialSchedule.endTime1);
 
   // Bloque 2 de Horas (exclusivo para PARTIDO)
   const [startTime2, setStartTime2] = useState<string>(EXACT_SHIFTS.PARTIDO.startTime2 || "17:10");
@@ -69,6 +70,16 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   // Detección automática de Festivo o Domingo según calendario colombiano
   const holidayStatus = useMemo(() => isColombianHolidayOrSunday(date), [date]);
   const isHoliday = holidayStatus.isHoliday;
+  const isWeekendOrHoliday = holidayStatus.isSaturday || holidayStatus.isSunday || holidayStatus.isHoliday;
+
+  // Actualizar automáticamente los horarios cuando cambia la fecha si el turno es AM (07:00 en fines de semana/festivos vs 05:00 en días hábiles)
+  useEffect(() => {
+    if (shiftType === "AM") {
+      const schedule = getShiftScheduleForDate("AM", date);
+      setStartTime1(schedule.startTime1);
+      setEndTime1(schedule.endTime1);
+    }
+  }, [date, isWeekendOrHoliday, shiftType]);
 
   // Validación operativa de turno partido (solo lunes a viernes)
   const partidoValidation = useMemo(() => isPartidoAllowedOnDate(date), [date]);
@@ -110,10 +121,10 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   // Salario base activo garantizado
   const activeSalary = baseSalary > 0 ? baseSalary : (selectedEmployee?.baseSalary || 0);
 
-  // Autocompletar horarios al cambiar el tipo de turno
+  // Autocompletar horarios al cambiar el tipo de turno (sensible a fin de semana y festivos)
   const handleShiftChange = (newShift: ShiftTypeValue) => {
     setShiftType(newShift);
-    const schedule = EXACT_SHIFTS[newShift];
+    const schedule = getShiftScheduleForDate(newShift, date);
     setStartTime1(schedule.startTime1);
     setEndTime1(schedule.endTime1);
     if (newShift === "PARTIDO") {
@@ -319,7 +330,11 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               onChange={(e) => handleShiftChange(e.target.value as ShiftTypeValue)}
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer"
             >
-              <option value="AM">AM (05:00 a 13:00 - 8 horas)</option>
+              <option value="AM">
+                {isWeekendOrHoliday
+                  ? "AM (07:00 a 15:00 - 8 horas [Fin de semana / Festivo])"
+                  : "AM (05:00 a 13:00 - 8 horas)"}
+              </option>
               <option value="PM">PM (13:00 a 21:00 - 8 horas)</option>
               <option value="INTERMEDIO">INTERMEDIO (10:00 a 18:00 - 8 horas)</option>
               <option value="PARTIDO">PARTIDO - Coaches (7h 25m)</option>
