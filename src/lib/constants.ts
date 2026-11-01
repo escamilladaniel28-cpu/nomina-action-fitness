@@ -92,11 +92,11 @@ export const PAYROLL_CONSTANTS = {
   // Límite legal máximo de horas extras diarias (Art. 22 Ley 50 de 1990)
   MAX_DAILY_OVERTIME_HOURS: 2,
 
-  // Horario Nocturno (Action Fitness: Inicia 19:00 / 7:00 PM y termina 05:00 / 5:00 AM)
+  // Horario Nocturno (Regla legal Colombia: 19:00 / 7:00 PM a 06:00 / 6:00 AM)
   NIGHT_SHIFT_START_HOUR: 19, // 19:00 (7:00 PM)
   NIGHT_SHIFT_START_MINUTES: 19 * 60, // 1140 minutos
-  NIGHT_SHIFT_END_HOUR: 5, // 05:00 (5:00 AM) - Regla operativa Action Fitness (desde 05:00 es diurno)
-  NIGHT_SHIFT_END_MINUTES: 5 * 60, // 300 minutos
+  NIGHT_SHIFT_END_HOUR: 6, // 06:00 (6:00 AM) - Límite legal estricto Colombia (Art. 160 CST)
+  NIGHT_SHIFT_END_MINUTES: 6 * 60, // 360 minutos
 
   // Factores de recargo nocturno (35%)
   NIGHT_SURCHARGE_RATE: 0.35, // Recargo del 35%

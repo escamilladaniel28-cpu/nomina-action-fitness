@@ -24,9 +24,9 @@ export interface ShiftCalculationResult {
 
 /**
  * Desglosa los minutos de un intervalo [startTime, endTime] en minutos diurnos y nocturnos.
- * Conforme a la regla operativa de Action Fitness:
- * - Horario nocturno: 19:00 (1140 min) a 05:00 (300 min del día siguiente).
- * - Horario diurno: 05:00 (300 min) a 19:00 (1140 min).
+ * Conforme a la legislación colombiana (Ley 2101 / CST Art. 160):
+ * - Horario nocturno: 19:00 (1140 min) a 06:00 (360 min del día siguiente).
+ * - Horario diurno: 06:00 (360 min) a 19:00 (1140 min).
  */
 export function splitDayAndNightMinutes(
   startTime: string,
@@ -54,11 +54,11 @@ export function splitDayAndNightMinutes(
   let nightMinutes = 0;
 
   const nightStart = PAYROLL_CONSTANTS.NIGHT_SHIFT_START_MINUTES; // 1140 (19:00)
-  const nightEnd = PAYROLL_CONSTANTS.NIGHT_SHIFT_END_MINUTES;     // 300 (05:00)
+  const nightEnd = PAYROLL_CONSTANTS.NIGHT_SHIFT_END_MINUTES;     // 360 (06:00)
 
   for (let i = startMin; i < endMin; i++) {
     const minOfDay = i % (24 * 60);
-    // Nocturno: desde las 19:00 (1140) o antes de las 05:00 (300)
+    // Nocturno: desde las 19:00 (1140) o antes de las 06:00 (360)
     if (minOfDay >= nightStart || minOfDay < nightEnd) {
       nightMinutes++;
     } else {
