@@ -304,6 +304,21 @@ export async function POST(request: Request) {
       targetLocationId = employee.locationId;
     }
 
+    // Seguridad en Persona que Autoriza: Un empleado no puede autorizarse a sí mismo
+    let finalAuthorizedBy = authorizedBy ? String(authorizedBy).trim() : "Gerencia / Coordinación Action Fitness";
+    if (session.user.role === "EMPLOYEE") {
+      const empName = employee.name.toLowerCase().trim();
+      const authLower = finalAuthorizedBy.toLowerCase();
+      if (
+        authLower.includes(empName) ||
+        authLower === "yo" ||
+        authLower === "mismo" ||
+        !finalAuthorizedBy
+      ) {
+        finalAuthorizedBy = "Gerencia / Coordinación Action Fitness";
+      }
+    }
+
     const workLog = await prisma.workLog.create({
       data: {
         employeeId,
@@ -314,7 +329,7 @@ export async function POST(request: Request) {
         endTime1: e1,
         startTime2: s2,
         endTime2: e2,
-        authorizedBy: String(authorizedBy).trim(),
+        authorizedBy: finalAuthorizedBy,
         hoursWorked: calculation.hoursWorked,
         isHoliday: resolvedIsHoliday,
         totalPayment: calculation.totalPayment,

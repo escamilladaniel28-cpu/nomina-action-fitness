@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { useSession } from "next-auth/react";
 import { Employee } from "@/types/payroll";
 import {
   ShiftTypeValue,
@@ -24,6 +25,7 @@ import {
   AlertTriangle,
   Building2,
   MapPin,
+  Lock,
 } from "lucide-react";
 
 interface WorkLogFormProps {
@@ -64,20 +66,32 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   const [startTime2, setStartTime2] = useState<string>(EXACT_SHIFTS.PARTIDO.startTime2 || "17:10");
   const [endTime2, setEndTime2] = useState<string>(EXACT_SHIFTS.PARTIDO.endTime2 || "20:20");
 
+  // Sesión actual del usuario y control de seguridad en Persona que Autoriza
+  const { data: session } = useSession();
+  const isEmployee = session?.user?.role === "EMPLOYEE";
+
   // Persona que autoriza
-  const [authorizedBy, setAuthorizedBy] = useState<string>("Coordinador de Turno");
+  const [authorizedBy, setAuthorizedBy] = useState<string>("Gerencia / Coordinación Action Fitness");
+
+  useEffect(() => {
+    if (isEmployee) {
+      setAuthorizedBy("Gerencia / Coordinación Action Fitness");
+    }
+  }, [isEmployee]);
 
   // Detección automática de Festivo o Domingo según calendario colombiano
   const holidayStatus = useMemo(() => isColombianHolidayOrSunday(date), [date]);
   const isHoliday = holidayStatus.isHoliday;
   const isWeekendOrHoliday = holidayStatus.isSaturday || holidayStatus.isSunday || holidayStatus.isHoliday;
 
-  // Actualizar automáticamente los horarios cuando cambia la fecha si el turno es AM (07:00 en fines de semana/festivos vs 05:00 en días hábiles)
+  // Actualizar automáticamente los horarios cuando cambia la fecha o el tipo de turno según las reglas de Action Fitness
   useEffect(() => {
-    if (shiftType === "AM") {
-      const schedule = getShiftScheduleForDate("AM", date);
-      setStartTime1(schedule.startTime1);
-      setEndTime1(schedule.endTime1);
+    const schedule = getShiftScheduleForDate(shiftType, date);
+    setStartTime1(schedule.startTime1);
+    setEndTime1(schedule.endTime1);
+    if (shiftType === "PARTIDO") {
+      setStartTime2(schedule.startTime2 || "17:10");
+      setEndTime2(schedule.endTime2 || "20:20");
     }
   }, [date, isWeekendOrHoliday, shiftType]);
 
@@ -331,11 +345,11 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer"
             >
               <option value="AM">
-                {isWeekendOrHoliday
-                  ? "AM (07:00 a 15:00 - 8 horas [Fin de semana / Festivo])"
-                  : "AM (05:00 a 13:00 - 8 horas)"}
+                AM ({isWeekendOrHoliday ? "07:00 a 13:00 - 6 horas" : "05:00 a 13:00 - 8 horas"})
               </option>
-              <option value="PM">PM (13:00 a 21:00 - 8 horas)</option>
+              <option value="PM">
+                PM ({isWeekendOrHoliday ? "07:00 a 13:00 - 6 horas" : "13:00 a 21:00 - 8 horas"})
+              </option>
               <option value="INTERMEDIO">INTERMEDIO (10:00 a 18:00 - 8 horas)</option>
               <option value="PARTIDO">PARTIDO - Coaches (7h 25m)</option>
             </select>
@@ -444,18 +458,40 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
 
         {/* Persona que Autoriza */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-            Persona que Autoriza *
+          <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+              Persona que Autoriza *
+            </span>
+            {isEmployee && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                <Lock className="w-2.5 h-2.5 text-amber-600" /> Asignado por Gerencia
+              </span>
+            )}
           </label>
           <input
             type="text"
             required
+            readOnly={isEmployee}
             placeholder="Ej. Andrés Ramírez (Supervisor)"
             value={authorizedBy}
-            onChange={(e) => setAuthorizedBy(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+            onChange={(e) => !isEmployee && setAuthorizedBy(e.target.value)}
+            className={`w-full px-3.5 py-2.5 rounded-xl text-sm font-medium shadow-sm transition-all ${
+              isEmployee
+                ? "bg-slate-100/90 text-slate-600 border border-slate-200 cursor-not-allowed select-none font-semibold"
+                : "bg-white border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            }`}
           />
+          {isEmployee ? (
+            <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+              <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+              Los turnos de colaboradores son autorizados por la Coordinación o Gerencia de sede.
+            </p>
+          ) : (
+            <p className="text-[11px] text-slate-400 mt-1">
+              Nombre y cargo del supervisor o gerente que autoriza el turno.
+            </p>
+          )}
         </div>
 
         {/* Detección Automática de Festivo o Domingo */}
