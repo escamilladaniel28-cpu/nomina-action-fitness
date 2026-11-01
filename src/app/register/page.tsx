@@ -117,7 +117,7 @@ export default function RegisterPage() {
                   Paso siguiente: Aprobación Gerencial
                 </p>
                 <p className="text-[11px] text-amber-800 leading-relaxed">
-                  La Gerencia revisará tu solicitud y activará tu cuenta en el sistema (el salario base se asigna automáticamente de acuerdo a tu cargo). Una vez aprobada, podrás iniciar sesión con tu correo o tu cédula.
+                  La Gerencia revisará tu solicitud y activará tu cuenta en el sistema. Tu salario será asignado automáticamente según tu rol al ser aprobada tu cuenta. Una vez aprobada, podrás iniciar sesión con tu correo o tu cédula.
                 </p>
               </div>
 
@@ -241,8 +241,8 @@ export default function RegisterPage() {
                 />
               </div>
 
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500">
-                💡 <strong>Nota sobre el Salario:</strong> No debes ingresar tu salario. Al ser aprobada tu cuenta, la Gerente asignará tu asignación salarial contractual en el sistema.
+              <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl text-[11px] text-amber-900">
+                💡 <strong>Nota sobre el Salario:</strong> Tu salario será asignado automáticamente según tu rol al ser aprobada tu cuenta.
               </div>
 
               {/* Botón de Envío */}
