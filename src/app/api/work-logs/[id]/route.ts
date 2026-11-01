@@ -87,6 +87,14 @@ export async function PUT(
       );
     }
 
+    // Seguridad: Solo el Administrador o Gerencia puede modificar turnos registrados
+    if (session.user.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Acceso denegado: Solo el Administrador o Gerencia puede modificar turnos ya registrados" },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const updated = await prisma.workLog.update({
       where: { id },

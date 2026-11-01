@@ -310,19 +310,10 @@ export async function POST(request: Request) {
       targetLocationId = employee.locationId;
     }
 
-    // Seguridad en Persona que Autoriza: Un empleado no puede autorizarse a sí mismo
+    // Seguridad en Persona que Autoriza: Si la petición viene de un empleado, queda bloqueado estrictamente en el backend
     let finalAuthorizedBy = authorizedBy ? String(authorizedBy).trim() : "Gerencia / Coordinación Action Fitness";
     if (session.user.role === "EMPLOYEE") {
-      const empName = employee.name.toLowerCase().trim();
-      const authLower = finalAuthorizedBy.toLowerCase();
-      if (
-        authLower.includes(empName) ||
-        authLower === "yo" ||
-        authLower === "mismo" ||
-        !finalAuthorizedBy
-      ) {
-        finalAuthorizedBy = "Gerencia / Coordinación Action Fitness";
-      }
+      finalAuthorizedBy = "Gerencia / Coordinación Action Fitness";
     }
 
     const workLog = await prisma.workLog.create({
