@@ -10,7 +10,6 @@ import {
   AlertCircle,
   ArrowRight,
   ShieldCheck,
-  UserCheck,
   X,
   Loader2,
 } from "lucide-react";
@@ -51,40 +50,11 @@ function LoginForm() {
     }
   }, [isPinModalOpen]);
 
-  // Disparador del botón de acceso rápido de Admin
+  // Abrir Modal de PIN para Administrador
   const handleOpenAdminModal = () => {
-    setEmail("admin@actionfitness.com");
-    setPassword("admin123");
     setIsPinModalOpen(true);
     setPin("");
     setPinError(null);
-  };
-
-  // Disparador de acceso rápido para Empleado Coach
-  const handleCoachAutoLogin = async () => {
-    setEmail("coach.juan@actionfitness.com");
-    setPassword("empleado123");
-    setError(null);
-    setLoading(true);
-
-    try {
-      const res = await signIn("credentials", {
-        email: "coach.juan@actionfitness.com",
-        password: "empleado123",
-        redirect: false,
-        callbackUrl: "/",
-      });
-
-      if (res?.error) {
-        setError("Error al iniciar sesión como Empleado. Verifica las credenciales.");
-        setLoading(false);
-      } else {
-        window.location.href = "/";
-      }
-    } catch (err: any) {
-      setError(err?.message || "Error al iniciar sesión como Empleado");
-      setLoading(false);
-    }
   };
 
   // Validación y Login del PIN en el Modal de Seguridad
@@ -92,34 +62,29 @@ function LoginForm() {
     if (e) e.preventDefault();
     setPinError(null);
 
-    const validAdminPin = (process.env.NEXT_PUBLIC_ADMIN_PIN || "2828").replace(/['"]/g, "").trim();
-
-    if (pin.trim() !== validAdminPin) {
-      setPinError("Código inválido. Intenta de nuevo.");
-      setPin("");
+    if (pin.trim().length !== 4) {
+      setPinError("El PIN debe tener 4 dígitos.");
       pinInputRef.current?.focus();
       return;
     }
 
-    // Código PIN correcto: activar animación de verificación y autenticar
     setIsVerifyingPin(true);
-    setEmail("admin@actionfitness.com");
-    setPassword("admin123");
 
     try {
       const res = await signIn("credentials", {
-        email: "admin@actionfitness.com",
-        password: "admin123",
-        pin: validAdminPin,
+        email: email.trim(),
+        password,
+        pin: pin.trim(),
         redirect: false,
         callbackUrl: "/admin",
       });
 
       if (res?.error) {
-        setPinError("Error de autenticación: " + res.error);
+        setPinError(res.error === "CredentialsSignin" ? "PIN o credenciales incorrectas" : res.error);
         setIsVerifyingPin(false);
+        setPin("");
+        pinInputRef.current?.focus();
       } else {
-        // Redirección directa y segura al panel de administrador
         window.location.href = "/admin";
       }
     } catch (err: any) {
@@ -134,9 +99,11 @@ function LoginForm() {
     setLoading(true);
     setError(null);
 
-    const isAdmin = email.toLowerCase().trim() === "admin@actionfitness.com";
+    const isAdmin =
+      email.toLowerCase().trim() === "admin@actionfitness.com" ||
+      email.toLowerCase().trim().includes("admin");
 
-    // Si el usuario escribió el correo de admin a mano en el form, abrir el modal de verificación de PIN
+    // Si el usuario ingresa con usuario de admin, abrir el modal de verificación de PIN
     if (isAdmin) {
       setLoading(false);
       handleOpenAdminModal();
@@ -145,13 +112,21 @@ function LoginForm() {
 
     try {
       const res = await signIn("credentials", {
-        email,
+        email: email.trim(),
         password,
         redirect: false,
         callbackUrl,
       });
 
       if (res?.error) {
+        if (
+          res.error.toLowerCase().includes("pin") ||
+          res.error.toLowerCase().includes("administrador")
+        ) {
+          setLoading(false);
+          handleOpenAdminModal();
+          return;
+        }
         setError(res.error === "CredentialsSignin" ? "Credenciales inválidas" : res.error);
         setLoading(false);
       } else {
@@ -245,56 +220,6 @@ function LoginForm() {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-
-          {/* Caja de Cuentas Demo Rápidas */}
-          <div className="pt-4 border-t border-slate-100 space-y-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block text-center">
-              Acceso Rápido de Prueba (Demo)
-            </span>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              {/* Botón Admin: Abre el Modal de Seguridad */}
-              <button
-                type="button"
-                id="btn-demo-admin"
-                onClick={handleOpenAdminModal}
-                className="p-3 bg-amber-50 hover:bg-amber-100/90 border border-amber-300 rounded-xl text-left transition-all cursor-pointer shadow-xs group"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1 font-bold text-amber-900">
-                    <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Admin / Gerente</span>
-                  </div>
-                  <Lock className="w-3 h-3 text-amber-500 group-hover:scale-110 transition-transform" />
-                </div>
-                <p className="text-[10px] text-amber-800 mt-1 font-mono truncate font-medium">
-                  admin@actionfitness.com
-                </p>
-                <p className="text-[10px] text-amber-900 font-mono mt-0.5 font-bold">
-                  Clave: admin123 | PIN: 2828
-                </p>
-              </button>
-
-              {/* Botón Empleado: Login directo */}
-              <button
-                type="button"
-                id="btn-demo-coach"
-                onClick={handleCoachAutoLogin}
-                className="p-3 bg-blue-50 hover:bg-blue-100/90 border border-blue-200 rounded-xl text-left transition-all cursor-pointer shadow-xs"
-              >
-                <div className="flex items-center gap-1 font-bold text-blue-900">
-                  <UserCheck className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Empleado Coach</span>
-                </div>
-                <p className="text-[10px] text-blue-800 mt-1 font-mono truncate font-medium">
-                  coach.juan@actionfitness.com
-                </p>
-                <p className="text-[10px] text-slate-600 font-mono mt-0.5 font-bold">
-                  Clave: empleado123
-                </p>
-              </button>
-            </div>
-          </div>
         </div>
 
         <div className="text-center space-y-2">
@@ -418,8 +343,8 @@ function LoginForm() {
                 </button>
               </div>
 
-              <p className="text-[10px] text-slate-400 text-center font-mono pt-1">
-                PIN de prueba gerencial: 2828
+              <p className="text-[10px] text-slate-400 text-center pt-1">
+                Ingresa tu PIN gerencial de 4 dígitos configurado para tu cuenta.
               </p>
             </form>
           </div>
