@@ -20,7 +20,19 @@ export default withAuth(
   },
   {
     callbacks: {
-      authorized: ({ token }) => !!token, // Requiere sesión para cualquier ruta protegida
+      authorized: ({ req, token }) => {
+        const pathname = req.nextUrl.pathname;
+        // Permitir rutas públicas sin sesión
+        if (
+          pathname === "/login" ||
+          pathname === "/register" ||
+          pathname.startsWith("/api/auth") ||
+          pathname.startsWith("/api/register")
+        ) {
+          return true;
+        }
+        return !!token; // Requiere sesión para cualquier ruta protegida
+      },
     },
     pages: {
       signIn: "/login",
@@ -32,8 +44,8 @@ export const config = {
   matcher: [
     /*
      * Aplica protección a /admin y /
-     * Excluye api/auth, login, archivos estáticos y favicon
+     * Excluye api/auth, api/register, login, register, archivos estáticos y favicon
      */
-    "/((?!api/auth|_next/static|_next/image|favicon.ico|login).*)",
+    "/((?!api/auth|api/register|_next/static|_next/image|favicon.ico|login|register).*)",
   ],
 };
