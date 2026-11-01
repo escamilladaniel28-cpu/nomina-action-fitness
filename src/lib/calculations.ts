@@ -129,6 +129,30 @@ export function calculateShiftWithTimes(
 ): ShiftCalculationResult {
   const hourlyRate = calculateHourlyRate(baseSalary);
 
+  if (
+    !startTime1 ||
+    !endTime1 ||
+    (startTime1 === "00:00" && endTime1 === "00:00" && (!startTime2 || startTime2 === "00:00"))
+  ) {
+    return {
+      hourlyRate: Math.round(hourlyRate * 100) / 100,
+      totalMinutes: 0,
+      hoursWorked: 0,
+      formattedDuration: "0 horas",
+      regularHours: 0,
+      regularDayHours: 0,
+      regularNightHours: 0,
+      overtimeHours: 0,
+      isHoliday,
+      multiplierUsed: 0,
+      regularPayment: 0,
+      regularDayPayment: 0,
+      regularNightPayment: 0,
+      overtimePayment: 0,
+      totalPayment: 0,
+    };
+  }
+
   const block1 = splitDayAndNightMinutes(startTime1, endTime1);
   const block2 =
     startTime2 && endTime2
@@ -316,6 +340,24 @@ export function calculateDetailedShiftHours(
   endTime2?: string | null,
   isHoliday: boolean = false
 ): DetailedShiftHours {
+  if (
+    !startTime1 ||
+    !endTime1 ||
+    (startTime1 === "00:00" && endTime1 === "00:00" && (!startTime2 || startTime2 === "00:00"))
+  ) {
+    return {
+      extraDayHours: 0,
+      extraNightHours: 0,
+      extraHolidayDayHours: 0,
+      extraHolidayNightHours: 0,
+      holidayDayHours: 0,
+      regularHours: 0,
+      nightSurchargeHours: 0,
+      holidayNightHours: 0,
+      totalHours: 0,
+    };
+  }
+
   const block1 = splitDayAndNightMinutes(startTime1, endTime1);
   const block2 =
     startTime2 && endTime2

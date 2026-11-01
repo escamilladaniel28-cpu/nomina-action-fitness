@@ -1,4 +1,4 @@
-export type ShiftTypeValue = "AM" | "PM" | "PARTIDO" | "INTERMEDIO";
+export type ShiftTypeValue = "AM" | "PM" | "PARTIDO" | "INTERMEDIO" | "DESCANSO";
 export type RoleValue = "COACH" | "COACH_PRO" | "ASEADOR" | "ASESOR";
 
 export interface ShiftSchedule {
@@ -46,6 +46,14 @@ export const EXACT_SHIFTS: Record<ShiftTypeValue, ShiftSchedule> = {
     totalHours: 445 / 60, // ~7.4167 horas
     formattedDuration: "7h 25m",
     label: "PARTIDO - Coaches (05:20 a 09:35 y 17:10 a 20:20 - 7h 25m)",
+  },
+  DESCANSO: {
+    startTime1: "00:00",
+    endTime1: "00:00",
+    totalMinutes: 0,
+    totalHours: 0,
+    formattedDuration: "0 horas",
+    label: "DESCANSO (Día libre / No laborado)",
   },
 };
 
@@ -279,6 +287,9 @@ export function getShiftScheduleForDate(
   shiftType: ShiftTypeValue,
   dateInput: string | Date
 ): ShiftSchedule {
+  if (shiftType === "DESCANSO") {
+    return EXACT_SHIFTS.DESCANSO;
+  }
   const base = EXACT_SHIFTS[shiftType];
   const check = isColombianHolidayOrSunday(dateInput);
   const isWeekendOrHoliday = check.isSaturday || check.isSunday || check.isHoliday;

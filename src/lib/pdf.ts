@@ -65,12 +65,18 @@ export function generatePayrollPDF(
 
   const tableBody = workLogs.map((log: any) => {
     const isPartido = log.shiftType === "PARTIDO";
-    const horaEntrada = isPartido
+    const isDescanso = log.shiftType === "DESCANSO";
+    const horaEntrada = isDescanso
+      ? "00:00"
+      : isPartido
       ? `${log.startTime1}-${log.endTime1}/${log.startTime2}-${log.endTime2}`
       : log.startTime1;
-    const horaSalida = isPartido
+    const horaSalida = isDescanso
+      ? "00:00"
+      : isPartido
       ? `${log.endTime1}/${log.endTime2}`
       : log.endTime1;
+    const actividadDesarrollada = isDescanso ? "DESCANSO" : (log.employee?.role || "N/A");
 
     const hours = calculateDetailedShiftHours(
       log.startTime1,
@@ -104,7 +110,7 @@ export function generatePayrollPDF(
       log.employee?.documentNumber || "N/A",
       horaEntrada,
       horaSalida,
-      log.employee?.role || "N/A",
+      actividadDesarrollada,
       extraDayHours > 0 ? extraDayHours : "-",
       extraNightHours > 0 ? extraNightHours : "-",
       extraHolidayDayHours > 0 ? extraHolidayDayHours : "-",

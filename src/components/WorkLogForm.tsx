@@ -148,10 +148,32 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   };
 
   const isPartido = shiftType === "PARTIDO";
+  const isDescanso = shiftType === "DESCANSO";
+  const isCoach = selectedEmployee?.role === "COACH" || selectedEmployee?.role === "COACH_PRO";
+  const showCoachWeekendWarning = isCoach && isWeekendOrHoliday && isPartido;
 
   // Cálculo en tiempo real con tiempos exactos y salario real del empleado
   const preview = useMemo(() => {
     if (!selectedEmployee || activeSalary <= 0) return null;
+    if (isDescanso) {
+      return {
+        hourlyRate: 0,
+        totalMinutes: 0,
+        hoursWorked: 0,
+        formattedDuration: "0 horas",
+        regularHours: 0,
+        regularDayHours: 0,
+        regularNightHours: 0,
+        overtimeHours: 0,
+        isHoliday,
+        multiplierUsed: 0,
+        regularPayment: 0,
+        regularDayPayment: 0,
+        regularNightPayment: 0,
+        overtimePayment: 0,
+        totalPayment: 0,
+      };
+    }
     return calculateShiftWithTimes(
       activeSalary,
       startTime1,
@@ -160,7 +182,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
       isPartido ? endTime2 : null,
       isHoliday
     );
-  }, [activeSalary, selectedEmployee, startTime1, endTime1, startTime2, endTime2, isPartido, isHoliday]);
+  }, [activeSalary, selectedEmployee, startTime1, endTime1, startTime2, endTime2, isPartido, isDescanso, isHoliday]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,6 +220,9 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
     setFeedback(null);
 
     try {
+      const s1 = isDescanso ? "00:00" : startTime1;
+      const e1 = isDescanso ? "00:00" : endTime1;
+
       const res = await fetch("/api/work-logs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -206,8 +231,8 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
           locationId: locationId || undefined,
           date,
           shiftType,
-          startTime1,
-          endTime1,
+          startTime1: s1,
+          endTime1: e1,
           startTime2: isPartido ? startTime2 : null,
           endTime2: isPartido ? endTime2 : null,
           authorizedBy: authorizedBy.trim(),
@@ -352,19 +377,46 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               </option>
               <option value="INTERMEDIO">INTERMEDIO (10:00 a 18:00 - 8 horas)</option>
               <option value="PARTIDO">PARTIDO - Coaches (7h 25m)</option>
+              <option value="DESCANSO">DESCANSO (Día libre / No laborado - 0h)</option>
             </select>
           </div>
         </div>
+
+        {/* Alerta / Sugerencia para Coaches en Fines de Semana o Festivos con Turno Partido */}
+        {showCoachWeekendWarning && (
+          <div className="p-3.5 rounded-xl border border-amber-300 bg-amber-50/95 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div className="text-xs text-amber-950">
+                <p className="font-bold">Turno No Laborable para Coach</p>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  Los Coaches de Turno Partido no laboran fines de semana ni festivos. Te sugerimos registrar este día como <strong>DESCANSO</strong>.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleShiftChange("DESCANSO")}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shrink-0 transition-all shadow-xs cursor-pointer"
+            >
+              Cambiar a DESCANSO
+            </button>
+          </div>
+        )}
 
         {/* Bloque 1 de Horarios */}
         <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
           <div className="flex items-center justify-between text-xs font-bold text-slate-700">
             <span className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-blue-600" />
-              {isPartido ? "Horario Bloque 1 (Mañana)" : "Horario del Turno"}
+              {isDescanso
+                ? "Horario No Aplicable (Día de Descanso)"
+                : isPartido
+                ? "Horario Bloque 1 (Mañana)"
+                : "Horario del Turno"}
             </span>
             <span className="text-[11px] text-slate-400 font-mono font-normal">
-              Entrada y Salida
+              {isDescanso ? "00:00 - 0 Horas" : "Entrada y Salida"}
             </span>
           </div>
 
@@ -375,10 +427,15 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               </label>
               <input
                 type="time"
-                required
-                value={startTime1}
+                required={!isDescanso}
+                disabled={isDescanso}
+                value={isDescanso ? "00:00" : startTime1}
                 onChange={(e) => setStartTime1(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+                className={`w-full px-3 py-2 rounded-lg text-sm font-bold shadow-sm ${
+                  isDescanso
+                    ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed select-none"
+                    : "bg-white border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                }`}
               />
             </div>
             <div>
@@ -387,10 +444,15 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               </label>
               <input
                 type="time"
-                required
-                value={endTime1}
+                required={!isDescanso}
+                disabled={isDescanso}
+                value={isDescanso ? "00:00" : endTime1}
                 onChange={(e) => setEndTime1(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+                className={`w-full px-3 py-2 rounded-lg text-sm font-bold shadow-sm ${
+                  isDescanso
+                    ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed select-none"
+                    : "bg-white border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                }`}
               />
             </div>
           </div>

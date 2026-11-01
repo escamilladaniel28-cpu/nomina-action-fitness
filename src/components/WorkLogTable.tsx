@@ -59,6 +59,8 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
         return "bg-amber-50 text-amber-800 border-amber-200";
       case "INTERMEDIO":
         return "bg-teal-50 text-teal-700 border-teal-200";
+      case "DESCANSO":
+        return "bg-slate-100 text-slate-700 border-slate-300 font-bold";
       default:
         return "bg-slate-50 text-slate-700 border-slate-200";
     }
@@ -167,7 +169,9 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                       {log.shiftType}
                     </span>
                     <p className="text-[11px] text-slate-700 font-mono">
-                      {log.shiftType === "PARTIDO" ? (
+                      {log.shiftType === "DESCANSO" ? (
+                        <span className="text-slate-500 font-semibold italic">Día Libre / No Laborado</span>
+                      ) : log.shiftType === "PARTIDO" ? (
                         <span>
                           {log.startTime1}-{log.endTime1} / {log.startTime2}-{log.endTime2}
                         </span>

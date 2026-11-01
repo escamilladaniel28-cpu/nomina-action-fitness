@@ -69,8 +69,12 @@ function getShiftIntervals(
   e1: string,
   s2?: string | null,
   e2?: string | null,
-  isPartido?: boolean
+  isPartido?: boolean,
+  isDescanso?: boolean
 ): TimeInterval[] {
+  if (isDescanso || (s1 === "00:00" && e1 === "00:00")) {
+    return [];
+  }
   const intervals: TimeInterval[] = [];
   let start1 = parseTimeToMinutes(s1);
   let end1 = parseTimeToMinutes(e1);
@@ -203,11 +207,12 @@ export async function POST(request: Request) {
     const holidayCheck = isColombianHolidayOrSunday(date);
     const resolvedIsHoliday = holidayCheck.isHoliday;
 
+    const isDescanso = shiftType === "DESCANSO";
     const defaults = getShiftScheduleForDate(shiftType as ShiftTypeValue, date);
-    const s1 = startTime1 || defaults.startTime1;
-    const e1 = endTime1 || defaults.endTime1;
-    const s2 = shiftType === "PARTIDO" ? (startTime2 || defaults.startTime2 || null) : null;
-    const e2 = shiftType === "PARTIDO" ? (endTime2 || defaults.endTime2 || null) : null;
+    const s1 = isDescanso ? "00:00" : (startTime1 || defaults.startTime1);
+    const e1 = isDescanso ? "00:00" : (endTime1 || defaults.endTime1);
+    const s2 = isDescanso ? null : (shiftType === "PARTIDO" ? (startTime2 || defaults.startTime2 || null) : null);
+    const e2 = isDescanso ? null : (shiftType === "PARTIDO" ? (endTime2 || defaults.endTime2 || null) : null);
 
     const calculation = calculateShiftWithTimes(
       employee.baseSalary,
@@ -249,7 +254,7 @@ export async function POST(request: Request) {
     // VALIDACIÓN OPERATIVA: Detección y bloqueo estricto de turnos solapados
     // Un empleado no puede registrar dos turnos cuyas horas se crucen el mismo día
     const isNewShiftPartido = shiftType === "PARTIDO";
-    const newIntervals = getShiftIntervals(s1, e1, s2, e2, isNewShiftPartido);
+    const newIntervals = getShiftIntervals(s1, e1, s2, e2, isNewShiftPartido, isDescanso);
 
     for (const existingLog of existingLogsForDay) {
       const existingIntervals = getShiftIntervals(
@@ -257,7 +262,8 @@ export async function POST(request: Request) {
         existingLog.endTime1,
         existingLog.startTime2,
         existingLog.endTime2,
-        existingLog.shiftType === "PARTIDO"
+        existingLog.shiftType === "PARTIDO",
+        existingLog.shiftType === "DESCANSO"
       );
 
       for (const newInt of newIntervals) {
