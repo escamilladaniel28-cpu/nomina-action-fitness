@@ -65,6 +65,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const cleanRole = String(role).toUpperCase().trim();
+    if (cleanRole === "ASESOR" || cleanRole === "ASEADOR") {
+      return NextResponse.json(
+        { error: "Rol en mantenimiento para Fase 2" },
+        { status: 400 }
+      );
+    }
+
     const employee = await prisma.employee.create({
       data: {
         name: String(name).trim(),

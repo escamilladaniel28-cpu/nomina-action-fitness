@@ -26,7 +26,7 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const { baseSalary, locationId, isActive, resetPassword } = body;
+    const { baseSalary, locationId, isActive, resetPassword, role } = body;
 
     const existingEmp = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -83,6 +83,13 @@ export async function PATCH(
       );
     }
 
+    if (role && role !== "COACH" && role !== "COACH_PRO") {
+      return NextResponse.json(
+        { error: "En esta fase solo se permite rol COACH o COACH_PRO" },
+        { status: 400 }
+      );
+    }
+
     // Actualizamos el empleado y el estado de su usuario
     const result = await prisma.$transaction(async (tx) => {
       const updatedEmp = await tx.employee.update({
@@ -91,6 +98,7 @@ export async function PATCH(
           baseSalary: salaryNumber,
           locationId: locationId || null,
           isActive: Boolean(isActive),
+          ...(role ? { role } : {}),
         },
         include: { location: true },
       });

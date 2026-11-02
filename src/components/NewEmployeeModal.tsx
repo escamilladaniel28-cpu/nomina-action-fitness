@@ -17,8 +17,8 @@ export default function NewEmployeeModal({
 }: NewEmployeeModalProps) {
   const [name, setName] = useState("");
   const [documentNumber, setDocumentNumber] = useState("");
-  const [role, setRole] = useState<RoleValue>("ASESOR");
-  const [baseSalary, setBaseSalary] = useState("1800000");
+  const [role, setRole] = useState<RoleValue>("COACH");
+  const [baseSalary, setBaseSalary] = useState("1750000");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,12 +116,11 @@ export default function NewEmployeeModal({
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as RoleValue)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium cursor-pointer"
             >
-              <option value="COACH">COACH</option>
-              <option value="COACH_PRO">COACH PRO</option>
-              <option value="ASEADOR">ASEADOR</option>
-              <option value="ASESOR">ASESOR</option>
+              <option value="COACH">COACH (Entrenador)</option>
+              <option value="COACH_PRO">COACH PRO (Entrenador Especializado)</option>
+              {/* Fase 2: ASEADOR y ASESOR */}
             </select>
           </div>
 

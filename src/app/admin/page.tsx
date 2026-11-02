@@ -105,6 +105,7 @@ export default function AdminPage() {
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [locations, setLocations] = useState<Array<{ id: string; name: string; costCenterCode: string }>>([]);
   const [selectedLocationId, setSelectedLocationId] = useState<string>("ALL");
+  const [selectedRole, setSelectedRole] = useState<string>("ALL");
   const [data, setData] = useState<EmployeeMetric[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [expandedEmployeeId, setExpandedEmployeeId] = useState<string | null>(null);
@@ -245,10 +246,15 @@ export default function AdminPage() {
     generatePayrollPDF(flattenedWorkLogs as any, monthLabel, locationLabel);
   };
 
-  const totalNominaMes = data.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
-  const totalHorasMes = data.reduce((acc, item) => acc + item.metrics.totalHoursWorked, 0);
-  const totalHorasExtrasMes = data.reduce((acc, item) => acc + item.metrics.totalOvertimeHours, 0);
-  const totalHorasFestivasMes = data.reduce((acc, item) => acc + item.metrics.totalHolidayHours, 0);
+  const filteredData = data.filter((item) => {
+    if (selectedRole === "ALL") return true;
+    return item.employee.role === selectedRole;
+  });
+
+  const totalNominaMes = filteredData.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
+  const totalHorasMes = filteredData.reduce((acc, item) => acc + item.metrics.totalHoursWorked, 0);
+  const totalHorasExtrasMes = filteredData.reduce((acc, item) => acc + item.metrics.totalOvertimeHours, 0);
+  const totalHorasFestivasMes = filteredData.reduce((acc, item) => acc + item.metrics.totalHolidayHours, 0);
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -338,6 +344,20 @@ export default function AdminPage() {
                     {y}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            {/* Selector de Rol (Fase 1: COACH y COACH_PRO) */}
+            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
+              <Briefcase className="w-4 h-4 text-slate-400 ml-1.5" />
+              <select
+                value={selectedRole}
+                onChange={(e) => setSelectedRole(e.target.value)}
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Todos los Roles Activos</option>
+                <option value="COACH">COACH</option>
+                <option value="COACH_PRO">COACH PRO</option>
               </select>
             </div>
 
@@ -441,7 +461,7 @@ export default function AdminPage() {
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Personal</p>
-              <p className="text-3xl font-black text-slate-900 mt-1">{data.length}</p>
+              <p className="text-3xl font-black text-slate-900 mt-1">{filteredData.length}</p>
               <p className="text-[11px] text-slate-400 mt-0.5">Empleados evaluados</p>
             </div>
             <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -508,9 +528,9 @@ export default function AdminPage() {
             <div className="p-12 text-center text-xs text-slate-400">
               Cargando consolidado del personal...
             </div>
-          ) : data.length === 0 ? (
+          ) : filteredData.length === 0 ? (
             <div className="p-12 text-center text-xs text-slate-400">
-              No hay empleados registrados en la base de datos.
+              No hay empleados con el filtro seleccionado en la base de datos.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -531,7 +551,7 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {data.map((item) => {
+                  {filteredData.map((item) => {
                     const isExpanded = expandedEmployeeId === item.employee.id;
                     return (
                       <React.Fragment key={item.employee.id}>

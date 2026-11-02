@@ -196,14 +196,13 @@ export default function RegisterPage() {
                   <select
                     value={role}
                     onChange={(e) =>
-                      setRole(e.target.value as "COACH" | "COACH_PRO" | "ASEADOR" | "ASESOR")
+                      setRole(e.target.value as "COACH" | "COACH_PRO")
                     }
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white shadow-xs cursor-pointer"
                   >
                     <option value="COACH">COACH (Entrenador de Planta)</option>
                     <option value="COACH_PRO">COACH PRO (Entrenador Personalizado / Master)</option>
-                    <option value="ASEADOR">ASEADOR (Limpieza y Mantenimiento)</option>
-                    <option value="ASESOR">ASESOR (Comercial / Recepción)</option>
+                    {/* Fase 2: ASESOR y ASEADOR */}
                   </select>
                 </div>
               </div>

@@ -47,6 +47,9 @@ export default function EditEmployeeModal({
   employee,
   locations,
 }: EditEmployeeModalProps) {
+  const [role, setRole] = useState<"COACH" | "COACH_PRO">(
+    employee.role === "COACH_PRO" ? "COACH_PRO" : "COACH"
+  );
   const [baseSalary, setBaseSalary] = useState<string>(String(employee.baseSalary));
   const [locationId, setLocationId] = useState<string>(
     employee.locationId || employee.location?.id || (locations[0]?.id ?? "")
@@ -109,6 +112,7 @@ export default function EditEmployeeModal({
           baseSalary: salaryNum,
           locationId: locationId || null,
           isActive,
+          role,
         }),
       });
 
@@ -185,12 +189,23 @@ export default function EditEmployeeModal({
                 {employee.documentNumber}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 font-semibold">Cargo / Rol:</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-200 text-slate-800">
-                {employee.role}
-              </span>
-            </div>
+          </div>
+
+          {/* Cargo / Rol (Fase 1: COACH y COACH_PRO) */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Briefcase className="w-3.5 h-3.5 text-amber-500" />
+              Cargo / Rol del Colaborador *
+            </label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as "COACH" | "COACH_PRO")}
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs cursor-pointer"
+            >
+              <option value="COACH">COACH (Entrenador de Planta)</option>
+              <option value="COACH_PRO">COACH PRO (Entrenador Personalizado / Master)</option>
+              {/* Fase 2: ASEADOR y ASESOR */}
+            </select>
           </div>
 
           {/* Salario Base Mensual */}

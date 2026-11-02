@@ -39,10 +39,17 @@ export async function POST(request: Request) {
     }
 
     const cleanRole = String(role).toUpperCase().trim();
-    const allowedRoles: Role[] = ["COACH", "COACH_PRO", "ASEADOR", "ASESOR"];
+    if (cleanRole === "ASESOR" || cleanRole === "ASEADOR") {
+      return NextResponse.json(
+        { error: "Rol en mantenimiento (disponible en Fase 2)" },
+        { status: 400 }
+      );
+    }
+
+    const allowedRoles: Role[] = ["COACH", "COACH_PRO"];
     if (!allowedRoles.includes(cleanRole as Role)) {
       return NextResponse.json(
-        { error: "Rol no válido. Solo se permite COACH, COACH_PRO, ASEADOR o ASESOR" },
+        { error: "Rol no válido para esta fase. Solo se permite COACH o COACH_PRO" },
         { status: 400 }
       );
     }

@@ -94,8 +94,8 @@ export async function POST(request: Request) {
         continue;
       }
 
-      // Normalización de Rol
-      let role: Role = "ASESOR";
+      // Normalización de Rol (Fase 1: COACH por defecto)
+      let role: Role = "COACH";
       if (rawRole) {
         const rStr = String(rawRole).trim().toUpperCase();
         if (rStr.includes("COACH PRO") || rStr.includes("COACH_PRO") || rStr.includes("MASTER")) {
