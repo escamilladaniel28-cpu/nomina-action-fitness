@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
 import { WorkLog } from "@/types/payroll";
 import { formatMinutesToHours } from "@/lib/calculations";
-import { Trash2, Download, Table, Calendar, ShieldCheck, Lock } from "lucide-react";
+import { Trash2, Download, Table, Calendar, ShieldCheck, Lock, Pencil } from "lucide-react";
+import EditWorkLogModal from "./EditWorkLogModal";
 
 interface WorkLogTableProps {
   logs: WorkLog[];
@@ -11,7 +13,21 @@ interface WorkLogTableProps {
 }
 
 export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) {
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
+
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingLog, setEditingLog] = useState<any | null>(null);
+  const [locations, setLocations] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch("/api/locations")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) setLocations(data);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleDelete = async (id: string) => {
     if (!confirm("¿Deseas eliminar este registro de turno?")) return;
@@ -217,14 +233,25 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                         <span>Cerrado</span>
                       </span>
                     ) : (
-                      <button
-                        onClick={() => handleDelete(log.id)}
-                        disabled={deletingId === log.id}
-                        title="Eliminar registro"
-                        className="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-30 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center justify-center gap-1">
+                        {isAdmin && (
+                          <button
+                            onClick={() => setEditingLog(log)}
+                            title="Editar turno (Admin)"
+                            className="text-slate-400 hover:text-blue-600 p-1.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleDelete(log.id)}
+                          disabled={deletingId === log.id}
+                          title="Eliminar registro"
+                          className="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-30 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -249,6 +276,19 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
             </tfoot>
           </table>
         </div>
+      )}
+
+      {/* Modal de Edición de Turno para Admin */}
+      {editingLog && (
+        <EditWorkLogModal
+          isOpen={Boolean(editingLog)}
+          onClose={() => setEditingLog(null)}
+          onSuccess={() => {
+            onLogDeleted(); // Recarga la tabla de turnos
+          }}
+          workLog={editingLog}
+          locations={locations}
+        />
       )}
     </div>
   );

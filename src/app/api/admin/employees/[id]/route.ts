@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import bcrypt from "bcryptjs";
 
 export async function PATCH(
   request: Request,
@@ -25,15 +26,7 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const { baseSalary, locationId, isActive } = body;
-
-    const salaryNumber = parseFloat(baseSalary);
-    if (isNaN(salaryNumber) || salaryNumber <= 0) {
-      return NextResponse.json(
-        { error: "El salario base debe ser un valor numérico válido mayor a 0" },
-        { status: 400 }
-      );
-    }
+    const { baseSalary, locationId, isActive, resetPassword } = body;
 
     const existingEmp = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -44,6 +37,49 @@ export async function PATCH(
       return NextResponse.json(
         { error: "Empleado no encontrado" },
         { status: 404 }
+      );
+    }
+
+    // ACCIÓN ESPECIAL: RESTABLECER CONTRASEÑA A LA CÉDULA DEL EMPLEADO
+    if (resetPassword) {
+      let userToReset = existingEmp.user;
+      if (!userToReset) {
+        userToReset = await prisma.user.findFirst({
+          where: {
+            OR: [
+              { employeeId: existingEmp.id },
+              { email: { contains: existingEmp.documentNumber } },
+            ],
+          },
+        });
+      }
+
+      if (!userToReset) {
+        return NextResponse.json(
+          { error: "No se encontró un usuario vinculado a este empleado para restablecer la contraseña" },
+          { status: 404 }
+        );
+      }
+
+      const defaultPassword = existingEmp.documentNumber.trim();
+      const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+
+      await prisma.user.update({
+        where: { id: userToReset.id },
+        data: { password: hashedPassword },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "Contraseña restablecida a la cédula del empleado",
+      });
+    }
+
+    const salaryNumber = parseFloat(baseSalary);
+    if (isNaN(salaryNumber) || salaryNumber <= 0) {
+      return NextResponse.json(
+        { error: "El salario base debe ser un valor numérico válido mayor a 0" },
+        { status: 400 }
       );
     }
 

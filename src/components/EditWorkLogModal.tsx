@@ -1,0 +1,377 @@
+"use client";
+
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  X,
+  Pencil,
+  Clock,
+  MapPin,
+  Calendar,
+  AlertCircle,
+  Loader2,
+  DollarSign,
+  Briefcase,
+  CheckCircle2,
+} from "lucide-react";
+import {
+  ShiftTypeValue,
+  EXACT_SHIFTS,
+  getShiftScheduleForDate,
+  isColombianHolidayOrSunday,
+} from "@/lib/constants";
+import { calculateShiftWithTimes, formatMinutesToHours } from "@/lib/calculations";
+
+interface LocationItem {
+  id: string;
+  name: string;
+  costCenterCode: string;
+}
+
+interface EditWorkLogModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  workLog: {
+    id: string;
+    employeeId: string;
+    employee?: {
+      name: string;
+      documentNumber: string;
+      role: string;
+      baseSalary: number;
+    } | null;
+    date: string | Date;
+    shiftType: ShiftTypeValue;
+    startTime1: string;
+    endTime1: string;
+    startTime2?: string | null;
+    endTime2?: string | null;
+    locationId?: string | null;
+    isHoliday?: boolean;
+    hoursWorked?: number;
+    totalPayment?: number;
+  } | null;
+  locations: LocationItem[];
+}
+
+export default function EditWorkLogModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  workLog,
+  locations,
+}: EditWorkLogModalProps) {
+  const [shiftType, setShiftType] = useState<ShiftTypeValue>("AM");
+  const [startTime1, setStartTime1] = useState<string>("05:00");
+  const [endTime1, setEndTime1] = useState<string>("13:00");
+  const [startTime2, setStartTime2] = useState<string>("17:10");
+  const [endTime2, setEndTime2] = useState<string>("20:20");
+  const [locationId, setLocationId] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (workLog) {
+      setShiftType(workLog.shiftType);
+      setStartTime1(workLog.startTime1 || "00:00");
+      setEndTime1(workLog.endTime1 || "00:00");
+      setStartTime2(workLog.startTime2 || "17:10");
+      setEndTime2(workLog.endTime2 || "20:20");
+      setLocationId(workLog.locationId || (locations[0]?.id ?? ""));
+      setError(null);
+    }
+  }, [workLog, locations]);
+
+  const handleShiftTypeChange = (newType: ShiftTypeValue) => {
+    setShiftType(newType);
+    if (!workLog) return;
+    const defaultSchedule = getShiftScheduleForDate(newType, workLog.date);
+    setStartTime1(defaultSchedule.startTime1);
+    setEndTime1(defaultSchedule.endTime1);
+    if (newType === "PARTIDO") {
+      setStartTime2(defaultSchedule.startTime2 || "17:10");
+      setEndTime2(defaultSchedule.endTime2 || "20:20");
+    }
+  };
+
+  const isPartido = shiftType === "PARTIDO";
+  const isDescanso = shiftType === "DESCANSO";
+
+  const isHoliday = useMemo(() => {
+    if (!workLog) return false;
+    return isColombianHolidayOrSunday(workLog.date).isHoliday;
+  }, [workLog]);
+
+  const preview = useMemo(() => {
+    if (!workLog) return null;
+    const salary = workLog.employee?.baseSalary || 1750905;
+    if (isDescanso) {
+      return {
+        hoursWorked: 0,
+        formattedDuration: "0 horas",
+        totalPayment: 0,
+        regularHours: 0,
+        regularNightHours: 0,
+      };
+    }
+    return calculateShiftWithTimes(
+      salary,
+      startTime1,
+      endTime1,
+      isPartido ? startTime2 : null,
+      isPartido ? endTime2 : null,
+      isHoliday
+    );
+  }, [workLog, isDescanso, isPartido, startTime1, endTime1, startTime2, endTime2, isHoliday]);
+
+  if (!isOpen || !workLog) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/work-logs/${workLog.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shiftType,
+          startTime1: isDescanso ? "00:00" : startTime1,
+          endTime1: isDescanso ? "00:00" : endTime1,
+          startTime2: isPartido ? startTime2 : null,
+          endTime2: isPartido ? endTime2 : null,
+          locationId: locationId || null,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Error al actualizar el turno");
+      }
+
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || "Ocurrió un error al actualizar el turno");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formattedDate = new Date(workLog.date).toLocaleDateString("es-CO", {
+    timeZone: "UTC",
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col border border-slate-200 animate-in zoom-in-95">
+        {/* Cabecera */}
+        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b-2 border-amber-500">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
+              <Pencil className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white tracking-wide">
+                Editar Turno Laboral
+              </h3>
+              <p className="text-[10px] text-slate-400 capitalize">
+                {formattedDate}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Formulario */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Datos del Colaborador */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500 font-semibold">Colaborador:</span>
+              <span className="font-bold text-slate-900">{workLog.employee?.name || "N/A"}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500 font-semibold">Cédula:</span>
+              <span className="font-mono font-bold text-slate-800">
+                {workLog.employee?.documentNumber || "N/A"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500 font-semibold">Cargo / Rol:</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-200 text-slate-800">
+                {workLog.employee?.role || "COACH"}
+              </span>
+            </div>
+          </div>
+
+          {/* Tipo de Turno */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-amber-500" />
+              Tipo de Turno *
+            </label>
+            <select
+              value={shiftType}
+              onChange={(e) => handleShiftTypeChange(e.target.value as ShiftTypeValue)}
+              required
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs cursor-pointer"
+            >
+              <option value="AM">AM (Mañana)</option>
+              <option value="PM">PM (Tarde / Noche)</option>
+              <option value="INTERMEDIO">INTERMEDIO</option>
+              <option value="PARTIDO">PARTIDO (Doble Bloque)</option>
+              <option value="DESCANSO">DESCANSO (Día Libre)</option>
+            </select>
+          </div>
+
+          {/* Horario Bloque 1 */}
+          {!isDescanso && (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {isPartido ? "Primer Bloque (Mañana)" : "Horario de Trabajo"}
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-[10px] font-semibold text-slate-500 block mb-0.5">Entrada:</span>
+                    <input
+                      type="time"
+                      required
+                      value={startTime1}
+                      onChange={(e) => setStartTime1(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-semibold text-slate-500 block mb-0.5">Salida:</span>
+                    <input
+                      type="time"
+                      required
+                      value={endTime1}
+                      onChange={(e) => setEndTime1(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Horario Bloque 2 (Solo PARTIDO) */}
+              {isPartido && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Segundo Bloque (Tarde / Noche)
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-500 block mb-0.5">Entrada:</span>
+                      <input
+                        type="time"
+                        required
+                        value={startTime2}
+                        onChange={(e) => setStartTime2(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-500 block mb-0.5">Salida:</span>
+                      <input
+                        type="time"
+                        required
+                        value={endTime2}
+                        onChange={(e) => setEndTime2(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Sede del Turno */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-amber-500" />
+              Sede Asignada al Turno *
+            </label>
+            <select
+              value={locationId}
+              onChange={(e) => setLocationId(e.target.value)}
+              required
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs cursor-pointer"
+            >
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name} — Centro de Costos: {loc.costCenterCode}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Previsualización en Tiempo Real */}
+          {preview && (
+            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-amber-950">Duración recalculada:</span>
+                <span className="font-bold text-amber-900">{preview.formattedDuration} ({preview.hoursWorked} hrs)</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-amber-950">Liquidación estimada:</span>
+                <span className="font-mono font-black text-amber-950 text-sm">
+                  ${preview.totalPayment.toLocaleString("es-CO")} COP
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Botones */}
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all cursor-pointer disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 text-xs font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Guardando...</span>
+                </>
+              ) : (
+                <span>Guardar Cambios</span>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

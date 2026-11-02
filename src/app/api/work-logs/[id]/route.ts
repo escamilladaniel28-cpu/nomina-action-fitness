@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { calculateShiftWithTimes } from "@/lib/calculations";
 
 export async function DELETE(
   request: Request,
@@ -96,12 +97,67 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const updated = await prisma.workLog.update({
-      where: { id },
-      data: body,
+    const {
+      shiftType = workLog.shiftType,
+      startTime1 = workLog.startTime1,
+      endTime1 = workLog.endTime1,
+      startTime2 = workLog.startTime2,
+      endTime2 = workLog.endTime2,
+      locationId = workLog.locationId,
+    } = body;
+
+    const employee = await prisma.employee.findUnique({
+      where: { id: workLog.employeeId },
     });
 
-    return NextResponse.json(updated);
+    if (!employee) {
+      return NextResponse.json({ error: "Empleado no encontrado" }, { status: 404 });
+    }
+
+    const isDescanso = shiftType === "DESCANSO";
+    const s1 = isDescanso ? "00:00" : (startTime1 || "00:00");
+    const e1 = isDescanso ? "00:00" : (endTime1 || "00:00");
+    const s2 = isDescanso ? null : (shiftType === "PARTIDO" ? startTime2 : null);
+    const e2 = isDescanso ? null : (shiftType === "PARTIDO" ? endTime2 : null);
+
+    const calculation = calculateShiftWithTimes(
+      employee.baseSalary,
+      s1,
+      e1,
+      s2,
+      e2,
+      workLog.isHoliday
+    );
+
+    const updated = await prisma.workLog.update({
+      where: { id },
+      data: {
+        shiftType: shiftType as any,
+        startTime1: s1,
+        endTime1: e1,
+        startTime2: s2,
+        endTime2: e2,
+        locationId: locationId || null,
+        hoursWorked: calculation.hoursWorked,
+        totalPayment: calculation.totalPayment,
+        updatedBy: session.user.email || "admin@actionfitness.com",
+      },
+      include: {
+        employee: {
+          include: {
+            location: true,
+          },
+        },
+        location: true,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Turno actualizado exitosamente",
+      workLog: updated,
+      calculation,
+    });
   } catch (error) {
     console.error("Error updating work log:", error);
     return NextResponse.json(

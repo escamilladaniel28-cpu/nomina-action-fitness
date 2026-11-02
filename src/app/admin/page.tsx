@@ -26,7 +26,8 @@ import QuincenalPayrollView from "@/components/QuincenalPayrollView";
 import PendingRequestsView from "@/components/PendingRequestsView";
 import BulkEmployeeUploadModal from "@/components/BulkEmployeeUploadModal";
 import EditEmployeeModal from "@/components/EditEmployeeModal";
-import { UserCheck, Upload, MapPin, Pencil } from "lucide-react";
+import EditWorkLogModal from "@/components/EditWorkLogModal";
+import { UserCheck, Upload, MapPin, Pencil, Trash2 } from "lucide-react";
 
 interface EmployeeMetric {
   employee: {
@@ -114,8 +115,31 @@ export default function AdminPage() {
   // Modal de edición de empleado (salario, sede, activo/inactivo)
   const [editingEmployee, setEditingEmployee] = useState<EmployeeMetric["employee"] | null>(null);
 
+  // Modal de edición de turno laboral
+  const [editingWorkLog, setEditingWorkLog] = useState<{ log: any; employee: any } | null>(null);
+
   // Modal de Carga Masiva Excel
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState<boolean>(false);
+
+  const handleDeleteWorkLog = async (logId: string) => {
+    const confirmDelete = window.confirm(
+      "¿Estás seguro de eliminar este turno laboral? Esta acción no se puede deshacer."
+    );
+    if (!confirmDelete) return;
+
+    try {
+      const res = await fetch(`/api/work-logs/${logId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Error al eliminar el turno");
+      }
+      fetchConsolidatedData();
+    } catch (err: any) {
+      alert(err.message || "Error al eliminar el turno");
+    }
+  };
 
   // Selector de vista: Nómina Quincenal vs Trabajo Suplementario Mensual vs Solicitudes Pendientes
   const [activeView, setActiveView] = useState<
@@ -651,6 +675,7 @@ export default function AdminPage() {
                                           <th className="py-2.5 px-3 text-center">Festivo</th>
                                           <th className="py-2.5 px-3 text-right">Liquidación</th>
                                           <th className="py-2.5 px-3">Autorizado Por</th>
+                                          <th className="py-2.5 px-3 text-center">Acciones</th>
                                         </tr>
                                       </thead>
                                       <tbody className="divide-y divide-slate-100">
@@ -700,6 +725,26 @@ export default function AdminPage() {
                                                   <span>{log.authorizedBy}</span>
                                                 </div>
                                               </td>
+                                              <td className="py-2 px-3 text-center whitespace-nowrap">
+                                                <div className="flex items-center justify-center gap-1.5">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setEditingWorkLog({ log, employee: item.employee })}
+                                                    title="Editar turno (Horario, Sede, Turno)"
+                                                    className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors cursor-pointer border border-blue-200"
+                                                  >
+                                                    <Pencil className="w-3.5 h-3.5" />
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteWorkLog(log.id)}
+                                                    title="Eliminar turno"
+                                                    className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors cursor-pointer border border-red-200"
+                                                  >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                  </button>
+                                                </div>
+                                              </td>
                                             </tr>
                                           );
                                         })}
@@ -716,7 +761,7 @@ export default function AdminPage() {
                                           <td className="py-2.5 px-3 text-right text-emerald-700 font-black font-mono">
                                             ${item.metrics.totalPayment.toLocaleString("es-CO")} COP
                                           </td>
-                                          <td></td>
+                                          <td colSpan={2}></td>
                                         </tr>
                                       </tfoot>
                                     </table>
@@ -790,6 +835,19 @@ export default function AdminPage() {
             fetchPendingCount();
           }}
           employee={editingEmployee}
+          locations={locations}
+        />
+      )}
+
+      {/* Modal Editar Turno Laboral */}
+      {editingWorkLog && (
+        <EditWorkLogModal
+          isOpen={Boolean(editingWorkLog)}
+          onClose={() => setEditingWorkLog(null)}
+          onSuccess={() => {
+            fetchConsolidatedData();
+          }}
+          workLog={editingWorkLog.log}
           locations={locations}
         />
       )}

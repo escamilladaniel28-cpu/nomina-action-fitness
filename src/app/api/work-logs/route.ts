@@ -327,6 +327,7 @@ export async function POST(request: Request) {
         startTime2: s2,
         endTime2: e2,
         authorizedBy: finalAuthorizedBy,
+        updatedBy: session.user.email || (session.user.role === "ADMIN" ? "admin@actionfitness.com" : null),
         hoursWorked: calculation.hoursWorked,
         isHoliday: resolvedIsHoliday,
         totalPayment: calculation.totalPayment,

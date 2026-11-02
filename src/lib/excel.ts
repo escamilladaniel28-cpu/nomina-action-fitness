@@ -29,6 +29,7 @@ export function generatePayrollExcelBuffer(
     "NOCTURNO ORDINARIO",
     "NOCTURNO FESTIVO",
     "Persona que Autoriza",
+    "Modificado Por",
   ];
 
   const rows: (string | number)[][] = [titleRow, subTitleRow, emptyRow, headers];
@@ -101,6 +102,7 @@ export function generatePayrollExcelBuffer(
       nightSurchargeHours > 0 ? nightSurchargeHours : "-",
       holidayNightHours > 0 ? holidayNightHours : "-",
       log.authorizedBy || "-",
+      log.updatedBy || "-",
     ]);
   });
 
@@ -120,6 +122,7 @@ export function generatePayrollExcelBuffer(
     sumRegular > 0 ? Math.round(sumRegular * 100) / 100 : "-",
     sumNightSurcharge > 0 ? Math.round(sumNightSurcharge * 100) / 100 : "-",
     sumHolidayNight > 0 ? Math.round(sumHolidayNight * 100) / 100 : "-",
+    "-",
     "-",
   ]);
 
@@ -142,6 +145,7 @@ export function generatePayrollExcelBuffer(
     { wch: 22 }, // 13. NOCTURNO ORDINARIO
     { wch: 20 }, // 14. NOCTURNO FESTIVO
     { wch: 26 }, // 15. Persona que Autoriza
+    { wch: 28 }, // 16. Modificado Por
   ];
 
   const workbook = XLSX.utils.book_new();

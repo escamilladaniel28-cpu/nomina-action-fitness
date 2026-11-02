@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   AlertCircle,
   MapPin,
+  KeyRound,
 } from "lucide-react";
 
 interface LocationItem {
@@ -52,9 +53,41 @@ export default function EditEmployeeModal({
   );
   const [isActive, setIsActive] = useState<boolean>(employee.isActive ?? true);
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const handleResetPassword = async () => {
+    const confirmReset = window.confirm(
+      `¿Estás seguro de restablecer la contraseña de ${employee.name}? Su nueva contraseña será su número de cédula (${employee.documentNumber}).`
+    );
+    if (!confirmReset) return;
+
+    setResetLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    try {
+      const res = await fetch(`/api/admin/employees/${employee.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resetPassword: true }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Error al restablecer la contraseña");
+      }
+
+      setSuccessMsg(json.message || "Contraseña restablecida a la cédula del empleado");
+    } catch (err: any) {
+      setError(err?.message || "Ocurrió un error al restablecer la contraseña");
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,6 +163,13 @@ export default function EditEmployeeModal({
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
               <span>{error}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl text-xs flex items-center gap-2 animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="font-bold">{successMsg}</span>
             </div>
           )}
 
@@ -222,6 +262,40 @@ export default function EditEmployeeModal({
                 }`}
               />
             </button>
+          </div>
+
+          {/* Zona de Seguridad: Restablecer Contraseña */}
+          <div className="p-3.5 bg-red-50/70 border border-red-200 rounded-xl space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <p className="text-xs font-bold text-red-950 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                  <span>Seguridad de Acceso</span>
+                </p>
+                <p className="text-[10px] text-red-800 mt-0.5">
+                  Restablece la contraseña a la cédula del colaborador ({employee.documentNumber}).
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetPassword}
+                disabled={resetLoading || loading}
+                className="px-3 py-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {resetLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Restableciendo...</span>
+                  </>
+                ) : (
+                  <>
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Restablecer Contraseña</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Botones de Acción */}

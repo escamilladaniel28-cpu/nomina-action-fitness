@@ -85,6 +85,7 @@ model WorkLog {
   startTime2   String?   // Bloque 2 - Hora inicio (opcional para PARTIDO)
   endTime2     String?   // Bloque 2 - Hora fin (opcional para PARTIDO)
   authorizedBy String    // Persona que autoriza
+  updatedBy    String?   // Auditoría: correo del usuario que creó o modificó el turno
   hoursWorked  Float     // Total horas en decimal
   isHoliday    Boolean   @default(false)
   isClosed     Boolean   @default(false) // Indica si la quincena está cerrada/bloqueada
