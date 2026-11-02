@@ -200,14 +200,9 @@ export default function QuincenalPayrollView({
       const horasTurnos = Math.round(empLogs.reduce((acc, l) => acc + l.hoursWorked, 0) * 100) / 100;
       const pagoTurnos = Math.round(empLogs.reduce((acc, l) => acc + l.totalPayment, 0));
 
-      const uniqueDaysWorked = new Set(
-        empLogs.map((l) => {
-          const d = new Date(l.date);
-          return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
-        })
-      ).size;
-
-      const daysForTransport = uniqueDaysWorked > 0 ? uniqueDaysWorked : 15;
+      // Regla contable de nómina: Auxilio de transporte completo por período de 15 días
+      // (independientemente de descansos de ley) salvo faltas injustificadas
+      const daysForTransport = 15;
       const transportCalc = calculateTransportAllowance(emp.baseSalary, daysForTransport);
       const auxTransporte = transportCalc.proportionalAllowance;
 
@@ -577,7 +572,7 @@ export default function QuincenalPayrollView({
                       </div>
                       <div className="text-[10px] text-slate-400">
                         {row.auxTransporte > 0
-                          ? `${row.daysForTransport}d laborados`
+                          ? `${row.daysForTransport}d quincena`
                           : "Excluido > 2 SMMLV"}
                       </div>
                     </td>

@@ -82,15 +82,9 @@ export function generateCompanyPayrollMultiSheetExcel(
       empLogs.reduce((acc, l) => acc + l.totalPayment, 0)
     );
 
-    // Días laborados únicos en la quincena
-    const uniqueDaysWorked = new Set(
-      empLogs.map((l) => {
-        const d = new Date(l.date);
-        return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
-      })
-    ).size;
-
-    const daysForTransport = uniqueDaysWorked > 0 ? uniqueDaysWorked : 15;
+    // Regla contable de nómina: Auxilio de transporte completo por período de 15 días
+    // (independientemente de descansos de ley) salvo faltas injustificadas
+    const daysForTransport = 15;
     const transportCalc = calculateTransportAllowance(
       emp.baseSalary,
       daysForTransport

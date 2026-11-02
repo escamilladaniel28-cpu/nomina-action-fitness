@@ -200,11 +200,11 @@ export function calculateShiftWithTimes(
     ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER + PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE
     : PAYROLL_CONSTANTS.NIGHT_ORDINARY_MULTIPLIER;
 
-  // Pago de horas ordinarias diurnas
-  const regularDayPayment = regularDayHours * hourlyRate * dayMultiplier;
+  // Pago de horas ordinarias diurnas (usando minutos exactos en punto flotante sin truncar)
+  const regularDayPayment = (regDayMinutes / 60) * hourlyRate * dayMultiplier;
 
-  // Pago de horas ordinarias nocturnas (Recargo Nocturno Ordinario)
-  const regularNightPayment = regularNightHours * hourlyRate * nightMultiplier;
+  // Pago de horas ordinarias nocturnas (Recargo Nocturno Ordinario con minutos exactos)
+  const regularNightPayment = (regNightMinutes / 60) * hourlyRate * nightMultiplier;
 
   const regularPayment = regularDayPayment + regularNightPayment;
 
@@ -213,7 +213,7 @@ export function calculateShiftWithTimes(
     ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER * PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER
     : PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER;
 
-  const overtimePayment = overtimeHours * hourlyRate * overtimeMultiplier;
+  const overtimePayment = (otMinutes / 60) * hourlyRate * overtimeMultiplier;
   const totalPayment = Math.round(regularPayment + overtimePayment);
 
   return {
