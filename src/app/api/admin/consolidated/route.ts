@@ -18,10 +18,17 @@ export async function GET(request: Request) {
     const year = parseInt(searchParams.get("year") || String(now.getFullYear()), 10);
     const month = parseInt(searchParams.get("month") || String(now.getMonth() + 1), 10); // 1-12
     const locationId = searchParams.get("locationId");
+    const role = searchParams.get("role");
+    const period = searchParams.get("period") || "ALL"; // "ALL" (mes completo), "Q1", "Q2"
 
-    // Rango de fechas para el mes seleccionado en UTC
-    const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
-    const endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+    // Rango de fechas según el período (Mes completo, Q1: 1-15, Q2: 16-fin)
+    const isQ1 = period === "Q1";
+    const isQ2 = period === "Q2";
+    const startDay = isQ2 ? 16 : 1;
+    const endDay = isQ1 ? 15 : new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+    const startDate = new Date(Date.UTC(year, month - 1, startDay, 0, 0, 0, 0));
+    const endDate = new Date(Date.UTC(year, month - 1, endDay, 23, 59, 59, 999));
 
     const workLogsWhere: any = {
       date: {
@@ -35,6 +42,10 @@ export async function GET(request: Request) {
     }
 
     const employeeWhere: any = {};
+    if (role && role !== "ALL") {
+      employeeWhere.role = role;
+    }
+
     if (locationId && locationId !== "ALL") {
       employeeWhere.OR = [
         { locationId: locationId },
@@ -42,12 +53,21 @@ export async function GET(request: Request) {
       ];
     }
 
-    // Consultamos los empleados con sus sedes y turnos
+    // Consultamos los empleados con sus sedes, usuario y turnos
     const employees = await prisma.employee.findMany({
       where: employeeWhere,
       orderBy: { name: "asc" },
       include: {
         location: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            status: true,
+            role: true,
+            createdAt: true,
+          },
+        },
         workLogs: {
           where: workLogsWhere,
           include: {
@@ -75,8 +95,11 @@ export async function GET(request: Request) {
           documentNumber: emp.documentNumber,
           role: emp.role,
           baseSalary: emp.baseSalary,
+          isActive: emp.isActive,
           locationId: emp.locationId,
           location: emp.location,
+          email: emp.user?.email || null,
+          user: emp.user,
         },
         metrics: {
           totalHoursWorked: Math.round(totalHoursWorked * 100) / 100,
@@ -93,6 +116,8 @@ export async function GET(request: Request) {
       year,
       month,
       locationId: locationId || "ALL",
+      role: role || "ALL",
+      period,
       consolidated,
     });
   } catch (error) {

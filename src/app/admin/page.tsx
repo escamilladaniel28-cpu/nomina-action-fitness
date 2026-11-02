@@ -27,13 +27,16 @@ import PendingRequestsView from "@/components/PendingRequestsView";
 import BulkEmployeeUploadModal from "@/components/BulkEmployeeUploadModal";
 import EditEmployeeModal from "@/components/EditEmployeeModal";
 import EditWorkLogModal from "@/components/EditWorkLogModal";
-import { UserCheck, Upload, MapPin, Pencil, Trash2 } from "lucide-react";
+import EmployeeProfile360Modal from "@/components/EmployeeProfile360Modal";
+import { UserCheck, Upload, MapPin, Pencil, Trash2, Eye } from "lucide-react";
 
 interface EmployeeMetric {
   employee: {
     id: string;
     name: string;
     documentNumber: string;
+    email?: string | null;
+    user?: { email?: string | null; status?: string } | null;
     role: "COACH" | "COACH_PRO" | "ASEADOR" | "ASESOR";
     baseSalary: number;
     isActive?: boolean;
@@ -106,9 +109,13 @@ export default function AdminPage() {
   const [locations, setLocations] = useState<Array<{ id: string; name: string; costCenterCode: string }>>([]);
   const [selectedLocationId, setSelectedLocationId] = useState<string>("ALL");
   const [selectedRole, setSelectedRole] = useState<string>("ALL");
+  const [selectedPeriod, setSelectedPeriod] = useState<"ALL" | "Q1" | "Q2">("ALL");
   const [data, setData] = useState<EmployeeMetric[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [expandedEmployeeId, setExpandedEmployeeId] = useState<string | null>(null);
+
+  // Modal de Perfil 360 del colaborador
+  const [profile360EmployeeId, setProfile360EmployeeId] = useState<string | null>(null);
 
   // Modal de desprendible Action Fitness
   const [paySlipEmployee, setPaySlipEmployee] = useState<EmployeeMetric | null>(null);
@@ -183,8 +190,10 @@ export default function AdminPage() {
     setLoading(true);
     try {
       const locParam = selectedLocationId && selectedLocationId !== "ALL" ? `&locationId=${selectedLocationId}` : "";
+      const roleParam = selectedRole && selectedRole !== "ALL" ? `&role=${selectedRole}` : "";
+      const periodParam = `&period=${selectedPeriod}`;
       const res = await fetch(
-        `/api/admin/consolidated?year=${selectedYear}&month=${selectedMonth}${locParam}`
+        `/api/admin/consolidated?year=${selectedYear}&month=${selectedMonth}${locParam}${roleParam}${periodParam}`
       );
       if (res.status === 401 || res.status === 403) {
         router.push("/login?callbackUrl=/admin");
@@ -206,7 +215,7 @@ export default function AdminPage() {
       fetchConsolidatedData();
       fetchPendingCount();
     }
-  }, [status, session, selectedMonth, selectedYear, selectedLocationId]);
+  }, [status, session, selectedMonth, selectedYear, selectedLocationId, selectedRole, selectedPeriod]);
 
   if (status === "loading" || (status === "authenticated" && session?.user?.role !== "ADMIN")) {
     return (
@@ -361,9 +370,23 @@ export default function AdminPage() {
               </select>
             </div>
 
+            {/* Selector de Quincena (1, 2 o Mes Completo) */}
+            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
+              <Clock className="w-4 h-4 text-slate-400 ml-1.5" />
+              <select
+                value={selectedPeriod}
+                onChange={(e) => setSelectedPeriod(e.target.value as "ALL" | "Q1" | "Q2")}
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Mes Completo</option>
+                <option value="Q1">Quincena 1 (01 al 15)</option>
+                <option value="Q2">Quincena 2 (16 al Fin)</option>
+              </select>
+            </div>
+
             {/* Botón Descargar Excel */}
             <a
-              href={`/api/export?month=${selectedMonth}&year=${selectedYear}&locationId=${selectedLocationId}`}
+              href={`/api/export?month=${selectedMonth}&year=${selectedYear}&locationId=${selectedLocationId}&period=${selectedPeriod}`}
               download
               className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
             >
@@ -546,7 +569,7 @@ export default function AdminPage() {
                     <th className="py-3.5 px-3 text-right">HED (Extras)</th>
                     <th className="py-3.5 px-3 text-right">Festivo (1.90x)</th>
                     <th className="py-3.5 px-4 text-right">Total Liquidado</th>
-                    <th className="py-3.5 px-4 text-center">Desprendible</th>
+                    <th className="py-3.5 px-4 text-center">Gestión y Acciones</th>
                     <th className="py-3.5 px-3 text-center">Detalle</th>
                   </tr>
                 </thead>
@@ -621,9 +644,22 @@ export default function AdminPage() {
                             <span className="text-[10px] text-slate-400 ml-1">COP</span>
                           </td>
 
-                          {/* Botones de Acción: Desprendible y Editar */}
+                          {/* Botones de Acción: Perfil 360, Desprendible y Editar */}
                           <td className="py-3.5 px-4 text-center whitespace-nowrap">
                             <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setProfile360EmployeeId(item.employee.id);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
+                                title="Ver Perfil 360°, turnos y horas del colaborador"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Ver Detalle</span>
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -633,7 +669,7 @@ export default function AdminPage() {
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
                               >
                                 <ReceiptText className="w-3.5 h-3.5" />
-                                <span>Generar Desprendible</span>
+                                <span>Desprendible</span>
                               </button>
 
                               <button
@@ -869,6 +905,26 @@ export default function AdminPage() {
           }}
           workLog={editingWorkLog.log}
           locations={locations}
+        />
+      )}
+
+      {/* Modal Perfil 360 del Colaborador */}
+      {profile360EmployeeId && (
+        <EmployeeProfile360Modal
+          isOpen={Boolean(profile360EmployeeId)}
+          onClose={() => setProfile360EmployeeId(null)}
+          employeeId={profile360EmployeeId}
+          locations={locations}
+          onEditEmployee={(emp) => {
+            setProfile360EmployeeId(null);
+            setEditingEmployee(emp);
+          }}
+          onEditWorkLog={(log, emp) => {
+            setEditingWorkLog({ log, employee: emp });
+          }}
+          onDataChanged={() => {
+            fetchConsolidatedData();
+          }}
         />
       )}
     </main>

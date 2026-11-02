@@ -15,6 +15,7 @@ import {
   AlertCircle,
   MapPin,
   KeyRound,
+  Mail,
 } from "lucide-react";
 
 interface LocationItem {
@@ -31,6 +32,8 @@ interface EditEmployeeModalProps {
     id: string;
     name: string;
     documentNumber: string;
+    email?: string | null;
+    user?: { email?: string | null; status?: string } | null;
     role: string;
     baseSalary: number;
     locationId?: string | null;
@@ -47,6 +50,9 @@ export default function EditEmployeeModal({
   employee,
   locations,
 }: EditEmployeeModalProps) {
+  const [name, setName] = useState<string>(employee.name);
+  const [documentNumber, setDocumentNumber] = useState<string>(employee.documentNumber);
+  const [email, setEmail] = useState<string>(employee.email || employee.user?.email || "");
   const [role, setRole] = useState<"COACH" | "COACH_PRO">(
     employee.role === "COACH_PRO" ? "COACH_PRO" : "COACH"
   );
@@ -97,6 +103,18 @@ export default function EditEmployeeModal({
     setLoading(true);
     setError(null);
 
+    if (!name.trim()) {
+      setError("El nombre completo es obligatorio");
+      setLoading(false);
+      return;
+    }
+
+    if (!documentNumber.trim()) {
+      setError("El número de cédula es obligatorio");
+      setLoading(false);
+      return;
+    }
+
     const salaryNum = parseFloat(baseSalary);
     if (isNaN(salaryNum) || salaryNum <= 0) {
       setError("Por favor ingresa un salario base válido mayor a 0");
@@ -109,6 +127,9 @@ export default function EditEmployeeModal({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          name: name.trim(),
+          documentNumber: documentNumber.trim(),
+          email: email.trim(),
           baseSalary: salaryNum,
           locationId: locationId || null,
           isActive,
@@ -135,9 +156,9 @@ export default function EditEmployeeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col border border-slate-200 animate-in zoom-in-95">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-hidden flex flex-col border border-slate-200 animate-in zoom-in-95">
         {/* Cabecera */}
-        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500">
+        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
               <Pencil className="w-4 h-4" />
@@ -147,7 +168,7 @@ export default function EditEmployeeModal({
                 Editar Colaborador
               </h3>
               <p className="text-[10px] text-slate-400">
-                Gestión de Salario, Sede y Estado de Acceso
+                Edición de Datos Personales, Salario, Sede y Seguridad
               </p>
             </div>
           </div>
@@ -162,7 +183,7 @@ export default function EditEmployeeModal({
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
@@ -177,18 +198,51 @@ export default function EditEmployeeModal({
             </div>
           )}
 
-          {/* Datos Informativos del Empleado */}
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 font-semibold">Colaborador:</span>
-              <span className="font-bold text-slate-900">{employee.name}</span>
+          {/* Nombre y Cédula en Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-amber-500" />
+                Nombre Completo *
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+              />
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 font-semibold">Cédula:</span>
-              <span className="font-mono font-bold text-slate-800">
-                {employee.documentNumber}
-              </span>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5 text-amber-500" />
+                Cédula de Ciudadanía *
+              </label>
+              <input
+                type="text"
+                required
+                value={documentNumber}
+                onChange={(e) => setDocumentNumber(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+              />
             </div>
+          </div>
+
+          {/* Correo Electrónico */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Mail className="w-3.5 h-3.5 text-amber-500" />
+              Correo Electrónico (Acceso al Sistema) *
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="colaborador@actionfitness.com"
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+            />
           </div>
 
           {/* Cargo / Rol (Fase 1: COACH y COACH_PRO) */}

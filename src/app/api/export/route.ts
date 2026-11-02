@@ -24,6 +24,7 @@ export async function GET(request: Request) {
     const month = searchParams.get("month") ? parseInt(searchParams.get("month")!, 10) : null;
     const year = searchParams.get("year") ? parseInt(searchParams.get("year")!, 10) : null;
     const locationId = searchParams.get("locationId");
+    const period = searchParams.get("period"); // "ALL", "Q1", "Q2"
 
     // REGLA DE SEGURIDAD ESTRICTA:
     // Si el usuario tiene rol EMPLOYEE, se ignora cualquier employeeId enviado en la URL
@@ -60,13 +61,22 @@ export async function GET(request: Request) {
 
     let monthLabel = "General";
     if (month && year) {
-      const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
-      const endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+      const isQ1 = period === "Q1";
+      const isQ2 = period === "Q2";
+      const startDay = isQ2 ? 16 : 1;
+      const endDay = isQ1 ? 15 : new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+      const startDate = new Date(Date.UTC(year, month - 1, startDay, 0, 0, 0, 0));
+      const endDate = new Date(Date.UTC(year, month - 1, endDay, 23, 59, 59, 999));
       where.date = {
         gte: startDate,
         lte: endDate,
       };
-      monthLabel = `${MONTH_NAMES[month - 1]} ${year}`;
+      monthLabel = isQ1
+        ? `Quincena 1 (${MONTH_NAMES[month - 1]} ${year})`
+        : isQ2
+        ? `Quincena 2 (${MONTH_NAMES[month - 1]} ${year})`
+        : `${MONTH_NAMES[month - 1]} ${year}`;
     }
 
     const workLogs = await prisma.workLog.findMany({
