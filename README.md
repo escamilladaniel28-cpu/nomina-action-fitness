@@ -34,6 +34,30 @@ Este proyecto no es un CRUD básico; requirió resolver problemas de negocio y m
 
 ---
 
+## 🛠️ Stack Tecnológico
+
+*   **Framework:** Next.js (App Router), React
+*   **Lenguaje:** TypeScript (Strict mode)
+*   **Base de Datos:** PostgreSQL (Neon) + Prisma ORM
+*   **Estilos:** Tailwind CSS
+*   **Librerías:** Recharts (gráficas), jsPDF (reportes), date-fns, zod
+
+---
+
+## 📂 Estructura del Proyecto
+
+```text
+src/
+ ├── app/               # Rutas de Next.js (App Router)
+ │   ├── admin/         # Dashboard gerencial y gestión
+ │   └── api/           # Endpoints (work-logs, payroll-periods)
+ ├── components/        # Componentes UI (PaySlipModal, Dashboard)
+ ├── lib/               # Lógica pura (calculations.ts, payslip-pdf.ts)
+ └── prisma/            # Esquema de DB y migraciones
+```
+
+---
+
 ## ⚙️ Variables de Entorno (`.env`)
 
 Para ejecutar el proyecto, necesitas crear un archivo `.env` basado en esta tabla:
