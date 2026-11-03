@@ -338,14 +338,22 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
             value={employeeId || (selectedEmployee?.id ?? "")}
             onChange={(e) => handleEmployeeChange(e.target.value)}
             required
-            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer"
+            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer truncate"
           >
             {employees.map((emp) => (
               <option key={emp.id} value={emp.id}>
-                {emp.name} — [{emp.role}] — Básico: ${emp.baseSalary.toLocaleString("es-CO")} COP (Hora: ${(emp.baseSalary / 210).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                {emp.name} ({emp.role})
               </option>
             ))}
           </select>
+          {selectedEmployee && (
+            <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1.5 px-0.5 font-medium">
+              <span>Básico: ${selectedEmployee.baseSalary.toLocaleString("es-CO")} COP</span>
+              <span className="font-mono text-slate-400">
+                Hora: ${(selectedEmployee.baseSalary / 210).toLocaleString("es-CO", { maximumFractionDigits: 0 })}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Sede de Trabajo (Multi-sede Barranquilla) */}
