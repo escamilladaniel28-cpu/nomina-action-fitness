@@ -180,8 +180,10 @@ export default function PaySlipModal({
     const otHours = Math.round((totalOtMin / 60) * 100) / 100;
 
     // Recargo nocturno ordinario: 35% del valor hora
-    const nightSurcharge = Math.round((totalNightMin / 60) * hourlyRate * 0.35);
-    const otPay = Math.round((totalOtMin / 60) * hourlyRate * 1.25);
+    // Cálculo con punto flotante exacto sin redondeos intermedios: (horas * (baseSalary / 210) * 0.35)
+    const exactHourlyRate = employee.baseSalary / 210;
+    const nightSurcharge = Math.round((totalNightMin / 60) * exactHourlyRate * 0.35);
+    const otPay = Math.round((totalOtMin / 60) * exactHourlyRate * 1.25);
     const totalSupplementary = nightSurcharge + otPay;
 
     const formattedDayDuration = `${Math.floor(totalDayMin / 60)}h ${totalDayMin % 60}m`;
@@ -199,7 +201,7 @@ export default function PaySlipModal({
       otPay,
       totalSupplementary,
     };
-  }, [filteredLogs, hourlyRate]);
+  }, [filteredLogs, employee.baseSalary]);
 
   // Turnos / Horas totales del período
   const supplementaryHours = filteredLogs.reduce((acc, l) => acc + l.hoursWorked, 0);
@@ -212,6 +214,10 @@ export default function PaySlipModal({
           .filter((l) => !isDominicalOrHoliday(l))
           .reduce((acc, l) => acc + l.totalPayment, 0);
 
+  // Estado editable para Horas Nocturnas y Valor Liquidado (35%)
+  const [nightHoursInput, setNightHoursInput] = useState<string>(
+    String(shiftMetrics.nightHours || 0)
+  );
   const [supplementaryPayInput, setSupplementaryPayInput] = useState<string>(
     String(autoSupplementaryPay)
   );
@@ -275,7 +281,8 @@ export default function PaySlipModal({
   // Sincronizar pago de turnos cuando cambian los logs
   useEffect(() => {
     setSupplementaryPayInput(String(autoSupplementaryPay));
-  }, [autoSupplementaryPay]);
+    setNightHoursInput(String(shiftMetrics.nightHours || 0));
+  }, [autoSupplementaryPay, shiftMetrics.nightHours]);
 
   // Sincronizar dominicales/festivos cuando cambian los logs
   useEffect(() => {
@@ -375,7 +382,11 @@ export default function PaySlipModal({
         supplementaryPay: supplementaryNum,
         supplementaryHours: Math.round(supplementaryHours * 100) / 100,
         nightHoursFormatted:
-          shiftMetrics.totalNightMin > 0 ? shiftMetrics.formattedNightDuration : undefined,
+          parseFloat(nightHoursInput) > 0
+            ? `${nightHoursInput} hrs`
+            : shiftMetrics.totalNightMin > 0
+            ? shiftMetrics.formattedNightDuration
+            : undefined,
         dayHoursFormatted:
           shiftMetrics.totalDayMin > 0 ? shiftMetrics.formattedDayDuration : undefined,
         holidayPay: holidayPayNum,
@@ -522,29 +533,64 @@ export default function PaySlipModal({
                   <div className="flex items-center justify-between">
                     <div>
                       <label className="font-bold text-slate-800">
-                        {shiftMetrics.totalNightMin > 0
-                          ? `Recargo Nocturno Ordinario (${shiftMetrics.formattedNightDuration})`
+                        {parseFloat(nightHoursInput) > 0 || shiftMetrics.totalNightMin > 0
+                          ? `Recargo Nocturno Ordinario (35%)`
                           : "Recargos Nocturnos / Horas Extras"}
                       </label>
                       <p className="text-[10px] text-slate-500 font-medium">
-                        {Math.round(supplementaryHours * 100) / 100}h totales ({shiftMetrics.formattedDayDuration} diurnas + {shiftMetrics.formattedNightDuration} nocturnas en días hábiles)
+                        {parseFloat(nightHoursInput) > 0 ? `${nightHoursInput}h nocturnas registradas` : `${shiftMetrics.formattedNightDuration} nocturnas en días hábiles`}
                       </p>
                     </div>
                     <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
                       Base IBC
                     </span>
                   </div>
-                  <div className="relative">
-                    <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">$</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={supplementaryPayInput}
-                      onChange={(e) => setSupplementaryPayInput(e.target.value)}
-                      className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-600 block mb-1">
+                        Horas nocturnas (35%):
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={nightHoursInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setNightHoursInput(val);
+                          const clean = val.replace(/,/g, ".");
+                          const hrs = parseFloat(clean);
+                          if (!isNaN(hrs) && hrs >= 0) {
+                            // Cálculo estricto de punto flotante exacto: (horas * (baseSalary / 210) * 0.35)
+                            const exact = hrs * (employee.baseSalary / 210) * 0.35;
+                            setSupplementaryPayInput(String(Math.round(exact)));
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        placeholder="0"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-600 block mb-1">
+                        Valor liquidado:
+                      </span>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={supplementaryPayInput}
+                          onChange={(e) => setSupplementaryPayInput(e.target.value)}
+                          className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          placeholder="0"
+                        />
+                      </div>
+                    </div>
                   </div>
+                  <p className="text-[10px] text-slate-400">
+                    Fórmula exacta: {nightHoursInput || 0}h x (${(employee.baseSalary / 210).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/h) x 35% = ${Math.round((parseFloat(nightHoursInput) || 0) * (employee.baseSalary / 210) * 0.35).toLocaleString("es-CO")} COP
+                  </p>
                 </div>
 
                 {/* DOMINICAL / FESTI (1.90x) */}

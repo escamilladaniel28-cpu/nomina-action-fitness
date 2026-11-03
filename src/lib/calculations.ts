@@ -105,10 +105,23 @@ export function formatMinutesToHours(minutes: number): string {
 
 /**
  * Calcula el valor de la hora ordinaria a partir del salario base mensual (divisor 210 hrs para 2026).
+ * Retorna el valor en punto flotante exacto sin redondeos previos.
  */
 export function calculateHourlyRate(baseSalary: number): number {
   if (baseSalary <= 0) return 0;
   return baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR;
+}
+
+/**
+ * Calcula el valor del Recargo Nocturno Ordinario (35% CST Art. 168):
+ * Fórmula estricta con punto flotante exacto:
+ * (nightHours * (baseSalary / 210) * 0.35)
+ * El redondeo (Math.round) se realiza únicamente al final para el valor total en pesos COP.
+ */
+export function calculateNightSurcharge(baseSalary: number, nightHours: number): number {
+  if (baseSalary <= 0 || nightHours <= 0) return 0;
+  const exact = nightHours * (baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR) * PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE;
+  return Math.round(exact);
 }
 
 /**
