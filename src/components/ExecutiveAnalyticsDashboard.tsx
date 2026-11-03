@@ -98,16 +98,17 @@ export default function ExecutiveAnalyticsDashboard({
   // 1. CÁLCULO DE KPIS DIRECTIVOS
   const kpis = useMemo(() => {
     const list = Array.isArray(data) ? data : [];
-    const totalSuplementario = list.reduce((acc, item) => acc + (item.metrics?.totalPayment || 0), 0);
-    const totalHoras = list.reduce((acc, item) => acc + (item.metrics?.totalHoursWorked || 0), 0);
-    const totalHorasExtras = list.reduce((acc, item) => acc + (item.metrics?.totalOvertimeHours || 0), 0);
-    const totalHorasFestivas = list.reduce((acc, item) => acc + (item.metrics?.totalHolidayHours || 0), 0);
-    const activeEmployeesCount = list.filter((i) => i.employee?.isActive !== false).length;
+    const safeLocations = Array.isArray(locations) ? locations : [];
+    const totalSuplementario = list.reduce((acc, item) => acc + (item?.metrics?.totalPayment || 0), 0);
+    const totalHoras = list.reduce((acc, item) => acc + (item?.metrics?.totalHoursWorked || 0), 0);
+    const totalHorasExtras = list.reduce((acc, item) => acc + (item?.metrics?.totalOvertimeHours || 0), 0);
+    const totalHorasFestivas = list.reduce((acc, item) => acc + (item?.metrics?.totalHolidayHours || 0), 0);
+    const activeEmployeesCount = list.filter((i) => i?.employee?.isActive !== false).length;
 
     // Calcular básico total proporcional según período
     const divisorPeriodo = selectedPeriod === "ALL" ? 1 : 2;
     const totalBasicoEstimado = list.reduce(
-      (acc, item) => acc + Math.round((item.employee?.baseSalary || 0) / divisorPeriodo),
+      (acc, item) => acc + Math.round((item?.employee?.baseSalary || 0) / divisorPeriodo),
       0
     );
     const totalNominaEstimada = totalBasicoEstimado + totalSuplementario;
@@ -116,20 +117,22 @@ export default function ExecutiveAnalyticsDashboard({
     const locationCostMap: Record<string, { name: string; code: string; cost: number; shifts: number }> = {};
 
     // Inicializar sedes registradas
-    locations.forEach((loc) => {
-      locationCostMap[loc.id] = { name: loc.name, code: loc.costCenterCode, cost: 0, shifts: 0 };
+    safeLocations.forEach((loc) => {
+      if (loc && loc.id) {
+        locationCostMap[loc.id] = { name: loc.name || "Sede", code: loc.costCenterCode || "---", cost: 0, shifts: 0 };
+      }
     });
 
     list.forEach((item) => {
-      (item.workLogs || []).forEach((log) => {
-        const locId = log.locationId || log.location?.id || item.employee.locationId || "DESCONOCIDA";
-        const locName = log.location?.name || item.employee.location?.name || "Otras Sedes";
-        const locCode = log.location?.costCenterCode || item.employee.location?.costCenterCode || "---";
+      (item?.workLogs || []).forEach((log) => {
+        const locId = log?.locationId || log?.location?.id || item?.employee?.locationId || "DESCONOCIDA";
+        const locName = log?.location?.name || item?.employee?.location?.name || "Otras Sedes";
+        const locCode = log?.location?.costCenterCode || item?.employee?.location?.costCenterCode || "---";
 
         if (!locationCostMap[locId]) {
           locationCostMap[locId] = { name: locName, code: locCode, cost: 0, shifts: 0 };
         }
-        locationCostMap[locId].cost += log.totalPayment || 0;
+        locationCostMap[locId].cost += log?.totalPayment || 0;
         locationCostMap[locId].shifts += 1;
       });
     });
@@ -159,29 +162,38 @@ export default function ExecutiveAnalyticsDashboard({
   // 2. DATOS PARA GRÁFICO 1: GASTO POR SEDE
   const chartDataByLocation = useMemo(() => {
     const list = Array.isArray(data) ? data : [];
+    const safeLocations = Array.isArray(locations) ? locations : [];
     const locationMap: Record<string, { sede: string; suplementario: number; horas: number; turnos: number }> = {};
 
     // Poblar con las sedes oficiales
-    locations.forEach((loc) => {
-      locationMap[loc.name] = { sede: loc.name, suplementario: 0, horas: 0, turnos: 0 };
+    safeLocations.forEach((loc) => {
+      if (loc && loc.name) {
+        locationMap[loc.name] = { sede: loc.name, suplementario: 0, horas: 0, turnos: 0 };
+      }
     });
 
     list.forEach((item) => {
-      (item.workLogs || []).forEach((log) => {
-        const locName = log.location?.name || item.employee.location?.name || "Plaza Campestre";
+      (item?.workLogs || []).forEach((log) => {
+        const locName = log?.location?.name || item?.employee?.location?.name || "Plaza Campestre";
         if (!locationMap[locName]) {
           locationMap[locName] = { sede: locName, suplementario: 0, horas: 0, turnos: 0 };
         }
-        locationMap[locName].suplementario += log.totalPayment || 0;
-        locationMap[locName].horas += log.hoursWorked || 0;
+        locationMap[locName].suplementario += log?.totalPayment || 0;
+        locationMap[locName].horas += log?.hoursWorked || 0;
         locationMap[locName].turnos += 1;
       });
     });
 
-    return Object.values(locationMap).map((item) => ({
+    const entries = Object.values(locationMap).map((item) => ({
       ...item,
       horas: Math.round(item.horas * 10) / 10,
     }));
+
+    if (entries.length === 0) {
+      return [{ sede: "Sede Viva", suplementario: 0, horas: 0, turnos: 0 }];
+    }
+
+    return entries;
   }, [data, locations]);
 
   // 3. DATOS PARA GRÁFICO 2: EVOLUCIÓN DIARIA Y PICOS DE HORAS EXTRAS / RECARGOS

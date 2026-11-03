@@ -379,12 +379,38 @@ export default function AdminPage() {
     });
   }, [data, searchQuery]);
 
-  if (status === "loading" || (status === "authenticated" && session?.user?.role !== "ADMIN")) {
+  // Selector unificado de períodos (Años, Meses y Quincenas)
+  // DEBE estar antes del return condicional para respetar las reglas de React Hooks
+  const periodOptions = useMemo(() => {
+    const options: Array<{ value: string; label: string }> = [];
+    const yearList = [2027, 2026, 2025];
+    for (const y of yearList) {
+      for (let m = 12; m >= 1; m--) {
+        const monthObj = MONTHS.find((item) => item.value === m);
+        const mLabel = monthObj ? monthObj.label : `Mes ${m}`;
+        options.push(
+          { value: `${y}-${m}-Q1`, label: `${mLabel} ${y} • 1ª Quincena (01-15)` },
+          { value: `${y}-${m}-Q2`, label: `${mLabel} ${y} • 2ª Quincena (16-Fin)` },
+          { value: `${y}-${m}-ALL`, label: `${mLabel} ${y} • Mes Completo` }
+        );
+      }
+    }
+    return options;
+  }, []);
+
+  // Protección total de sesión: Mientras carga o si no está autenticado como ADMIN
+  if (
+    status === "loading" ||
+    !session ||
+    session?.user?.role !== "ADMIN"
+  ) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <div className="text-center space-y-2">
           <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-bold text-slate-600">Verificando permisos de Gerente...</p>
+          <p className="text-xs font-bold text-slate-600">
+            {status === "loading" ? "Cargando sesión..." : "Verificando permisos de Gerente..."}
+          </p>
         </div>
       </div>
     );
@@ -433,23 +459,6 @@ export default function AdminPage() {
   );
   const totalNominaEstimada = totalBasicoEstimado + totalNominaMes;
   const activeEmployeesCount = displayData.filter((i) => i?.employee?.isActive !== false).length;
-
-  const periodOptions = useMemo(() => {
-    const options: Array<{ value: string; label: string }> = [];
-    const yearList = [2027, 2026, 2025];
-    for (const y of yearList) {
-      for (let m = 12; m >= 1; m--) {
-        const monthObj = MONTHS.find((item) => item.value === m);
-        const mLabel = monthObj ? monthObj.label : `Mes ${m}`;
-        options.push(
-          { value: `${y}-${m}-Q1`, label: `${mLabel} ${y} • 1ª Quincena (01-15)` },
-          { value: `${y}-${m}-Q2`, label: `${mLabel} ${y} • 2ª Quincena (16-Fin)` },
-          { value: `${y}-${m}-ALL`, label: `${mLabel} ${y} • Mes Completo` }
-        );
-      }
-    }
-    return options;
-  }, []);
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -815,7 +824,7 @@ export default function AdminPage() {
 
         {activeView === "NOMINA_QUINCENAL" ? (
           <QuincenalPayrollView
-            initialEmployees={data.map((d) => d.employee)}
+            initialEmployees={(Array.isArray(data) ? data : []).map((d) => d?.employee).filter(Boolean)}
             initialMonth={selectedMonth}
             initialYear={selectedYear}
           />
@@ -832,8 +841,8 @@ export default function AdminPage() {
             {showAnalytics && (
               <div className="animate-in fade-in duration-300">
                 <ExecutiveAnalyticsDashboard
-                  data={displayData}
-                  locations={locations}
+                  data={displayData || []}
+                  locations={locations || []}
                   monthLabel={monthLabel}
                   selectedPeriod={selectedPeriod}
                   showOnlyCharts={true}
