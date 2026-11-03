@@ -238,6 +238,20 @@ export default function AdminPage() {
     }
   }, [status, session, selectedMonth, selectedYear, selectedLocationId, selectedRole, selectedPeriod]);
 
+  // Filtrado en tiempo real por nombre o cédula
+  // REGLA DE LOS HOOKS: Todos los hooks deben ejecutarse antes de cualquier return condicional
+  const filteredData = useMemo(() => {
+    const list = Array.isArray(data) ? data : [];
+    const q = (searchQuery || "").trim().toLowerCase();
+    if (!q) return list;
+
+    return list.filter((item) => {
+      const name = (item?.employee?.name || "").toLowerCase();
+      const doc = (item?.employee?.documentNumber || "").toLowerCase();
+      return name.includes(q) || doc.includes(q);
+    });
+  }, [data, searchQuery]);
+
   if (status === "loading" || (status === "authenticated" && session?.user?.role !== "ADMIN")) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -256,8 +270,8 @@ export default function AdminPage() {
   const monthName = MONTHS.find((m) => m.value === selectedMonth)?.label || "Mes";
   const monthLabel = `${monthName} ${selectedYear}`;
 
-  const flattenedWorkLogs = data.flatMap((item) =>
-    item.workLogs.map((log) => ({
+  const flattenedWorkLogs = (Array.isArray(data) ? data : []).flatMap((item) =>
+    (Array.isArray(item?.workLogs) ? item.workLogs : []).map((log) => ({
       ...log,
       employee: item.employee,
     }))
@@ -276,25 +290,13 @@ export default function AdminPage() {
     generatePayrollPDF(flattenedWorkLogs as any, monthLabel, locationLabel);
   };
 
-  // Filtrado en tiempo real por nombre o cédula
-  const filteredData = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return data;
-
-    return data.filter((item) => {
-      const name = (item.employee?.name || "").toLowerCase();
-      const doc = (item.employee?.documentNumber || "").toLowerCase();
-      return name.includes(q) || doc.includes(q);
-    });
-  }, [data, searchQuery]);
-
   // La tabla y métricas muestran los datos filtrados en tiempo real
-  const displayData = filteredData;
+  const displayData = filteredData || [];
 
-  const totalNominaMes = displayData.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
-  const totalHorasMes = displayData.reduce((acc, item) => acc + item.metrics.totalHoursWorked, 0);
-  const totalHorasExtrasMes = displayData.reduce((acc, item) => acc + item.metrics.totalOvertimeHours, 0);
-  const totalHorasFestivasMes = displayData.reduce((acc, item) => acc + item.metrics.totalHolidayHours, 0);
+  const totalNominaMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalPayment || 0), 0);
+  const totalHorasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalHoursWorked || 0), 0);
+  const totalHorasExtrasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalOvertimeHours || 0), 0);
+  const totalHorasFestivasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalHolidayHours || 0), 0);
 
   const getRoleBadge = (role: string) => {
     switch (role) {
