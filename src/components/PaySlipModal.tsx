@@ -26,6 +26,17 @@ import {
   isColombianHolidayOrSunday,
 } from "@/lib/constants";
 
+function parseMoneyInput(val: string | number): number {
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  const cleanStr = String(val).trim().replace(/\$/g, "").replace(/\s/g, "");
+  if (!cleanStr) return 0;
+  const normalized = /^\d{1,3}(\.\d{3})+$/.test(cleanStr)
+    ? cleanStr.replace(/\./g, "")
+    : cleanStr.replace(/,/g, ".");
+  const num = parseFloat(normalized);
+  return isNaN(num) ? 0 : num;
+}
+
 interface PaySlipModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -275,16 +286,16 @@ export default function PaySlipModal({
   if (!isOpen) return null;
 
   // Valores numéricos parseados y redondeados a enteros para consistencia contable exacta
-  const basicNum = Math.round(parseFloat(basicSalaryInput) || 0);
-  const supplementaryNum = Math.round(parseFloat(supplementaryPayInput) || 0);
-  const holidayPayNum = Math.round(parseFloat(holidayPayInput) || 0);
-  const holidayHoursNum = Math.round((parseFloat(holidayHoursInput) || 0) * 100) / 100;
+  const basicNum = Math.round(parseMoneyInput(basicSalaryInput));
+  const supplementaryNum = Math.round(parseMoneyInput(supplementaryPayInput));
+  const holidayPayNum = Math.round(parseMoneyInput(holidayPayInput));
+  const holidayHoursNum = Math.round((parseFloat(String(holidayHoursInput).replace(/,/g, ".")) || 0) * 100) / 100;
   const transportNum = Math.round(transportAllowance || 0);
-  const mobilityNum = Math.round(parseFloat(mobilityAllowanceInput) || 0);
-  const auxilioMontaNum = Math.round(parseFloat(auxilioMonta) || 0);
-  const completarTurnoNum = Math.round(parseFloat(completarTurnoValue) || 0);
-  const disabilityNum = Math.round(parseFloat(disabilityPay) || 0);
-  const otherDeductionsNum = Math.round(parseFloat(otherDeductions) || 0);
+  const mobilityNum = Math.round(parseMoneyInput(mobilityAllowanceInput));
+  const auxilioMontaNum = Math.round(parseMoneyInput(auxilioMonta));
+  const completarTurnoNum = Math.round(parseMoneyInput(completarTurnoValue));
+  const disabilityNum = Math.round(parseMoneyInput(disabilityPay));
+  const otherDeductionsNum = Math.round(parseMoneyInput(otherDeductions));
 
   // Total Devengado: Suma de todos los conceptos de ingresos
   const totalEarnings =
@@ -495,7 +506,7 @@ export default function PaySlipModal({
                     <input
                       type="number"
                       min="0"
-                      step="1000"
+                      step="any"
                       value={basicSalaryInput}
                       onChange={(e) => setBasicSalaryInput(e.target.value)}
                       className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -528,7 +539,7 @@ export default function PaySlipModal({
                     <input
                       type="number"
                       min="0"
-                      step="1000"
+                      step="any"
                       value={supplementaryPayInput}
                       onChange={(e) => setSupplementaryPayInput(e.target.value)}
                       className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -560,7 +571,7 @@ export default function PaySlipModal({
                       <input
                         type="number"
                         min="0"
-                        step="0.5"
+                        step="any"
                         value={holidayHoursInput}
                         onChange={(e) => setHolidayHoursInput(e.target.value)}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -576,7 +587,7 @@ export default function PaySlipModal({
                         <input
                           type="number"
                           min="0"
-                          step="1000"
+                          step="any"
                           value={holidayPayInput}
                           onChange={(e) => setHolidayPayInput(e.target.value)}
                           className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-amber-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -674,7 +685,7 @@ export default function PaySlipModal({
                     <input
                       type="number"
                       min="0"
-                      step="1000"
+                      step="any"
                       value={mobilityAllowanceInput}
                       onChange={(e) => setMobilityAllowanceInput(e.target.value)}
                       className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -702,7 +713,7 @@ export default function PaySlipModal({
                     <input
                       type="number"
                       min="0"
-                      step="1000"
+                      step="any"
                       value={auxilioMonta}
                       onChange={(e) => setAuxilioMonta(e.target.value)}
                       className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -758,7 +769,7 @@ export default function PaySlipModal({
                         <input
                           type="number"
                           min="0"
-                          step="1000"
+                          step="any"
                           value={completarTurnoValue}
                           onChange={(e) => setCompletarTurnoValue(e.target.value)}
                           className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -792,7 +803,7 @@ export default function PaySlipModal({
                     <input
                       type="number"
                       min="0"
-                      step="1000"
+                      step="any"
                       value={disabilityPay}
                       onChange={(e) => setDisabilityPay(e.target.value)}
                       className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -874,7 +885,7 @@ export default function PaySlipModal({
                       <input
                         type="number"
                         min="0"
-                        step="5000"
+                        step="any"
                         value={otherDeductions}
                         onChange={(e) => setOtherDeductions(e.target.value)}
                         className="w-full pl-6 pr-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold"

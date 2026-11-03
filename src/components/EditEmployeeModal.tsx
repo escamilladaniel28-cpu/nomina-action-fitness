@@ -115,7 +115,12 @@ export default function EditEmployeeModal({
       return;
     }
 
-    const salaryNum = parseFloat(baseSalary);
+    const cleanSalaryStr = String(baseSalary).trim().replace(/\$/g, "").replace(/\s/g, "");
+    const normalizedSalary = /^\d{1,3}(\.\d{3})+$/.test(cleanSalaryStr)
+      ? cleanSalaryStr.replace(/\./g, "")
+      : cleanSalaryStr.replace(/,/g, ".");
+    const salaryNum = parseFloat(normalizedSalary);
+
     if (isNaN(salaryNum) || salaryNum <= 0) {
       setError("Por favor ingresa un salario base válido mayor a 0");
       setLoading(false);
@@ -151,7 +156,11 @@ export default function EditEmployeeModal({
     }
   };
 
-  const currentSalaryNum = parseFloat(baseSalary) || 0;
+  const cleanSalaryPreview = String(baseSalary).trim().replace(/\$/g, "").replace(/\s/g, "");
+  const normalizedPreview = /^\d{1,3}(\.\d{3})+$/.test(cleanSalaryPreview)
+    ? cleanSalaryPreview.replace(/\./g, "")
+    : cleanSalaryPreview.replace(/,/g, ".");
+  const currentSalaryNum = parseFloat(normalizedPreview) || 0;
   const hourlyRate = currentSalaryNum > 0 ? currentSalaryNum / 210 : 0;
 
   return (
@@ -275,8 +284,8 @@ export default function EditEmployeeModal({
               <input
                 type="number"
                 required
-                min="1"
-                step="1000"
+                min="0"
+                step="any"
                 value={baseSalary}
                 onChange={(e) => setBaseSalary(e.target.value)}
                 className="w-full pl-7 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"

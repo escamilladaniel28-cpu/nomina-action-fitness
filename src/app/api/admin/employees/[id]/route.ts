@@ -201,7 +201,11 @@ export async function PATCH(
     }
 
     if (baseSalary !== undefined) {
-      const salaryNumber = parseFloat(baseSalary);
+      const cleanSalaryStr = String(baseSalary).trim().replace(/\$/g, "").replace(/\s/g, "");
+      const normalizedSalary = /^\d{1,3}(\.\d{3})+$/.test(cleanSalaryStr)
+        ? cleanSalaryStr.replace(/\./g, "")
+        : cleanSalaryStr.replace(/,/g, ".");
+      const salaryNumber = parseFloat(normalizedSalary);
       if (isNaN(salaryNumber) || salaryNumber <= 0) {
         return NextResponse.json(
           { error: "El salario base debe ser un valor numérico válido mayor a 0" },

@@ -29,6 +29,18 @@ export default function NewEmployeeModal({
     setLoading(true);
     setError(null);
 
+    const cleanSalaryStr = String(baseSalary).trim().replace(/\$/g, "").replace(/\s/g, "");
+    const normalizedSalary = /^\d{1,3}(\.\d{3})+$/.test(cleanSalaryStr)
+      ? cleanSalaryStr.replace(/\./g, "")
+      : cleanSalaryStr.replace(/,/g, ".");
+    const salaryNum = parseFloat(normalizedSalary);
+
+    if (isNaN(salaryNum) || salaryNum <= 0) {
+      setError("Por favor ingresa un salario base válido mayor a 0");
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await fetch("/api/employees", {
         method: "POST",
@@ -37,7 +49,7 @@ export default function NewEmployeeModal({
           name,
           documentNumber: documentNumber.trim() || "1000000000",
           role,
-          baseSalary: parseFloat(baseSalary),
+          baseSalary: salaryNum,
         }),
       });
 
@@ -130,8 +142,8 @@ export default function NewEmployeeModal({
             </label>
             <input
               type="number"
-              min="100000"
-              step="50000"
+              min="0"
+              step="any"
               required
               value={baseSalary}
               onChange={(e) => setBaseSalary(e.target.value)}

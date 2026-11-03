@@ -73,12 +73,24 @@ export async function POST(request: Request) {
       );
     }
 
+    const cleanSalaryStr = String(baseSalary).trim().replace(/\$/g, "").replace(/\s/g, "");
+    const normalizedSalary = /^\d{1,3}(\.\d{3})+$/.test(cleanSalaryStr)
+      ? cleanSalaryStr.replace(/\./g, "")
+      : cleanSalaryStr.replace(/,/g, ".");
+    const salaryNumber = parseFloat(normalizedSalary);
+    if (isNaN(salaryNumber) || salaryNumber <= 0) {
+      return NextResponse.json(
+        { error: "El salario base debe ser un valor numérico válido mayor a 0" },
+        { status: 400 }
+      );
+    }
+
     const employee = await prisma.employee.create({
       data: {
         name: String(name).trim(),
         documentNumber: documentNumber ? String(documentNumber).trim() : "1000000000",
         role: role as any,
-        baseSalary: parseFloat(baseSalary),
+        baseSalary: salaryNumber,
       },
     });
 
