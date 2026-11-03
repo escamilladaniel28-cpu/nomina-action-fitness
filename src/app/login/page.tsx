@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
-import { signIn, useSession } from "next-auth/react";
+import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Lock,
@@ -21,9 +21,6 @@ function LoginForm() {
   // Evitar bucles: si callbackUrl apunta a login o está vacío, ir a la ruta por defecto
   const callbackUrl = rawCallbackUrl && !rawCallbackUrl.includes("/login") ? rawCallbackUrl : "/";
 
-  // Verificar sesión existente para no mostrar formulario si ya está logueado
-  const { data: session, status } = useSession();
-
   // Estados del formulario principal
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
@@ -38,19 +35,6 @@ function LoginForm() {
 
   // Referencia para auto-focus en el PIN del Modal
   const pinInputRef = useRef<HTMLInputElement>(null);
-
-  // Redirección inmediata si ya está autenticado (evita estado inconsistente)
-  useEffect(() => {
-    if (status === "authenticated" && session?.user) {
-      const destination =
-        session.user.role === "ADMIN"
-          ? "/admin"
-          : callbackUrl.startsWith("/admin")
-          ? "/"
-          : callbackUrl;
-      router.replace(destination);
-    }
-  }, [status, session, router, callbackUrl]);
 
   // Bloqueo de scroll cuando el modal de seguridad está abierto
   useEffect(() => {
@@ -176,16 +160,6 @@ function LoginForm() {
       setLoading(false);
     }
   };
-
-  // Si la sesión está cargando o ya está autenticado, mostramos un estado de espera limpio sin el formulario
-  if (status === "loading" || status === "authenticated") {
-    return (
-      <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-slate-800 text-center space-y-3 animate-in fade-in">
-        <Loader2 className="w-8 h-8 text-amber-500 animate-spin mx-auto" />
-        <p className="text-xs font-bold text-slate-700">Verificando sesión activa...</p>
-      </div>
-    );
-  }
 
   return (
     <>
