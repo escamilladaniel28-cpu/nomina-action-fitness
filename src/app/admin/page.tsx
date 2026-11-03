@@ -498,9 +498,9 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full md:w-auto">
             {/* Barra de Búsqueda por Nombre o Cédula */}
-            <div className="relative flex items-center bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all w-full sm:w-60 md:w-64 sm:col-span-2 md:col-span-1">
+            <div className="relative flex items-center bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all w-full sm:w-60 md:w-64">
               <Search className="w-4 h-4 text-slate-400 shrink-0 mr-1.5" />
               <input
                 type="text"
@@ -522,7 +522,7 @@ export default function AdminPage() {
             </div>
 
             {/* Selector Compacto Unificado de Período (Mes + Año + Quincena) */}
-            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
+            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300 w-full sm:w-auto">
               <Calendar className="w-4 h-4 text-amber-500 ml-1.5 shrink-0" />
               <select
                 value={`${selectedYear}-${selectedMonth}-${selectedPeriod}`}
@@ -534,7 +534,7 @@ export default function AdminPage() {
                     setSelectedPeriod(parts[2] as "ALL" | "Q1" | "Q2");
                   }
                 }}
-                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer w-full sm:w-auto"
               >
                 {periodOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -545,7 +545,7 @@ export default function AdminPage() {
             </div>
 
             {/* Filtro Multi-Sede Barranquilla */}
-            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
+            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300 w-full sm:w-auto">
               <MapPin className="w-4 h-4 text-slate-400 ml-1.5 shrink-0" />
               <select
                 value={selectedLocationId}
@@ -553,7 +553,7 @@ export default function AdminPage() {
                   setSelectedLocationId(e.target.value);
                   setLoading(true);
                 }}
-                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer max-w-[160px] truncate"
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer w-full sm:max-w-[160px] truncate"
               >
                 <option value="ALL">Todas las Sedes</option>
                 {locations.map((loc) => (
@@ -564,35 +564,35 @@ export default function AdminPage() {
               </select>
             </div>
 
-            {/* Botón Descargar Excel */}
-            <a
-              href={`/api/export?month=${selectedMonth}&year=${selectedYear}&locationId=${selectedLocationId}&period=${selectedPeriod}`}
-              download
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer w-full sm:w-auto"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>Descargar Excel</span>
-            </a>
+            {/* Botones de Acción */}
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              <a
+                href={`/api/export?month=${selectedMonth}&year=${selectedYear}&locationId=${selectedLocationId}&period=${selectedPeriod}`}
+                download
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer col-span-2 sm:col-span-1"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Descargar Excel</span>
+              </a>
 
-            {/* Botón Descargar PDF */}
-            <button
-              onClick={handleDownloadPDF}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition-all cursor-pointer w-full sm:w-auto"
-              title="Descargar PDF consolidado"
-            >
-              <FileText className="w-4 h-4 text-slate-500" />
-              <span className="hidden sm:inline">PDF</span>
-            </button>
+              <button
+                onClick={handleDownloadPDF}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition-all cursor-pointer"
+                title="Descargar PDF consolidado"
+              >
+                <FileText className="w-4 h-4 text-slate-500" />
+                <span>PDF</span>
+              </button>
 
-            {/* Botón Carga Masiva Excel */}
-            <button
-              onClick={() => setIsBulkUploadOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer w-full sm:w-auto"
-              title="Importar turnos masivamente desde Excel"
-            >
-              <Upload className="w-4 h-4 text-slate-950" />
-              <span className="hidden sm:inline">Carga Masiva</span>
-            </button>
+              <button
+                onClick={() => setIsBulkUploadOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer"
+                title="Importar turnos masivamente desde Excel"
+              >
+                <Upload className="w-4 h-4 text-slate-950" />
+                <span>Carga Masiva</span>
+              </button>
+            </div>
           </div>
         </div>
 

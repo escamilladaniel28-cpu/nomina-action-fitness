@@ -175,7 +175,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                         {log.employee?.role || "ASESOR"}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 font-mono">
+                    <p className="text-[11px] text-slate-400 font-mono hidden sm:block">
                       C.C. {log.employee?.documentNumber || "N/A"}
                     </p>
                     <div className="sm:hidden text-[10px] text-slate-500 font-mono mt-0.5">

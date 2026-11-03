@@ -87,11 +87,11 @@ export default function Navbar() {
               {isAdmin && (
                 <Link
                   href="/admin"
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-amber-500 hover:bg-amber-450 active:bg-amber-600 text-slate-950 rounded-xl text-xs font-black shadow-sm transition-all"
+                  title="Modo Gerente"
+                  className="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 bg-amber-500 hover:bg-amber-450 active:bg-amber-600 text-slate-950 rounded-xl text-xs font-black shadow-sm transition-all shrink-0"
                 >
                   <Briefcase className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Modo Gerente</span>
-                  <span className="sm:hidden">Gerente</span>
+                  <span className="hidden md:inline">Modo Gerente</span>
                 </Link>
               )}
 
