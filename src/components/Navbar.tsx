@@ -2,11 +2,13 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { LogOut, User, ShieldCheck, Briefcase, Calendar, KeyRound, ChevronDown } from "lucide-react";
 import ChangePasswordModal from "./ChangePasswordModal";
 
 export default function Navbar() {
+  const pathname = usePathname();
   const { data: session, status } = useSession();
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -25,6 +27,11 @@ export default function Navbar() {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [isUserMenuOpen]);
+
+  // En las pantallas de login y registro no se debe renderizar el Navbar
+  if (pathname === "/login" || pathname === "/register") {
+    return null;
+  }
 
   if (status === "loading") {
     return (

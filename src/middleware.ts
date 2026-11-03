@@ -6,6 +6,15 @@ export default withAuth(
     const token = req.nextauth.token;
     const pathname = req.nextUrl.pathname;
 
+    // Si ya tiene sesión activa y navega a /login o /register, redirige según su rol
+    if (pathname === "/login" || pathname === "/register") {
+      if (token) {
+        const dest = token.role === "ADMIN" ? "/admin" : "/";
+        return NextResponse.redirect(new URL(dest, req.url));
+      }
+      return NextResponse.next();
+    }
+
     // Si intenta acceder a /admin y NO es ADMIN, redirige al login con alerta
     if (pathname.startsWith("/admin")) {
       if (token?.role !== "ADMIN") {
@@ -22,7 +31,7 @@ export default withAuth(
     callbacks: {
       authorized: ({ req, token }) => {
         const pathname = req.nextUrl.pathname;
-        // Permitir rutas públicas sin sesión
+        // Permitir rutas públicas sin sesión (login y register pasan por la función middleware)
         if (
           pathname === "/login" ||
           pathname === "/register" ||
@@ -43,9 +52,8 @@ export default withAuth(
 export const config = {
   matcher: [
     /*
-     * Aplica protección a /admin y /
-     * Excluye api/auth, api/register, login, register, archivos estáticos y favicon
+     * Aplica a todas las rutas excepto api internas, recursos estáticos y favicon
      */
-    "/((?!api/auth|api/register|_next/static|_next/image|favicon.ico|login|register).*)",
+    "/((?!api/auth|api/register|_next/static|_next/image|favicon.ico).*)",
   ],
 };

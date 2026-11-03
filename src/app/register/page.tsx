@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   User,
   CreditCard,
@@ -19,6 +20,7 @@ import {
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { data: session, status } = useSession();
 
   const [name, setName] = useState("");
   const [documentNumber, setDocumentNumber] = useState("");
@@ -29,6 +31,25 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Redirigir si ya tiene sesión activa
+  useEffect(() => {
+    if (status === "authenticated" && session?.user) {
+      const destination = session.user.role === "ADMIN" ? "/admin" : "/";
+      router.replace(destination);
+    }
+  }, [status, session, router]);
+
+  if (status === "loading" || status === "authenticated") {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-4">
+        <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-slate-800 text-center space-y-3 animate-in fade-in">
+          <Loader2 className="w-8 h-8 text-amber-500 animate-spin mx-auto" />
+          <p className="text-xs font-bold text-slate-700">Verificando sesión activa...</p>
+        </div>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
