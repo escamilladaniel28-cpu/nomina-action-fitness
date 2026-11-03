@@ -40,3 +40,8 @@ Thumbs.db
 
 .vercel
 .env*
+
+# Database backups
+/backups/*
+!/backups/.gitkeep
+*.sql
