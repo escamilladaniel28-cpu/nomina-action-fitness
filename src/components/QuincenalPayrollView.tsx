@@ -80,10 +80,16 @@ export default function QuincenalPayrollView({
   const [workLogs, setWorkLogs] = useState<WorkLog[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [isClosed, setIsClosed] = useState<boolean>(false);
+  const [periodStatus, setPeriodStatus] = useState<"EN_CURSO" | "CERRADA" | "PAGADA">("EN_CURSO");
+  const [periodId, setPeriodId] = useState<string | null>(null);
   const [closedInfo, setClosedInfo] = useState<{
     closedAt: string | null;
     closedByEmail: string | null;
     periodCode: string;
+    reopenedAt?: string | null;
+    reopenedByEmail?: string | null;
+    paidAt?: string | null;
+    paidByEmail?: string | null;
   } | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -109,10 +115,16 @@ export default function QuincenalPayrollView({
       if (statusRes.ok) {
         const statusData = await statusRes.json();
         setIsClosed(Boolean(statusData.isClosed));
+        setPeriodStatus(statusData.status || (statusData.isClosed ? "CERRADA" : "EN_CURSO"));
+        setPeriodId(statusData.id || statusData.periodCode);
         setClosedInfo({
           closedAt: statusData.closedAt,
           closedByEmail: statusData.closedByEmail,
           periodCode: statusData.periodCode,
+          reopenedAt: statusData.reopenedAt,
+          reopenedByEmail: statusData.reopenedByEmail,
+          paidAt: statusData.paidAt,
+          paidByEmail: statusData.paidByEmail,
         });
       }
 
@@ -160,6 +172,11 @@ export default function QuincenalPayrollView({
 
   // Manejar Cierre / Reapertura de la Quincena
   const handleToggleCloseQuincena = async () => {
+    if (periodStatus === "PAGADA") {
+      alert("Esta quincena ya está en estado PAGADA y es inmutable. No se puede reabrir.");
+      return;
+    }
+
     const action = isClosed ? "REOPEN" : "CLOSE";
     const confirmMsg = isClosed
       ? `¿Estás seguro de REABRIR la ${quincenaLabel}? Los coordinadores y empleados podrán volver a modificar turnos.`
@@ -191,6 +208,43 @@ export default function QuincenalPayrollView({
       setNotification({
         type: "success",
         message: resData.message || `Estado de la quincena actualizado correctamente.`,
+      });
+      fetchQuincenaData();
+    } catch (err: any) {
+      setNotification({ type: "error", message: err.message });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Manejar Pago Definitivo de la Quincena (CERRADA -> PAGADA)
+  const handleMarkAsPaid = async () => {
+    if (periodStatus !== "CERRADA") {
+      alert("Solo se pueden marcar como pagadas las quincenas que ya han sido cerradas.");
+      return;
+    }
+
+    const confirmMsg = `¿Estás seguro de marcar la ${quincenaLabel} como PAGADA?\n\n⚠️ ATENCIÓN:\n• Esta acción es DEFINITIVA y congela la nómina.\n• El estado pasará a: ✅ Pagada (Inmutable).\n• Bloqueará permanentemente cualquier reapertura.`;
+
+    if (!confirm(confirmMsg)) return;
+
+    setActionLoading(true);
+    setNotification(null);
+
+    try {
+      const targetId = periodId || `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${selectedPeriod === "QUINCENA_2" ? "Q2" : "Q1"}`;
+      const res = await fetch(`/api/payroll-periods/${targetId}/pay`, {
+        method: "POST",
+      });
+
+      const resData = await res.json();
+      if (!res.ok) {
+        throw new Error(resData.error || "Error al marcar la quincena como pagada");
+      }
+
+      setNotification({
+        type: "success",
+        message: resData.message || "Quincena marcada como PAGADA e inmutable.",
       });
       fetchQuincenaData();
     } catch (err: any) {
@@ -341,28 +395,51 @@ export default function QuincenalPayrollView({
             <span>Descargar Excel Multi-Pestaña</span>
           </a>
 
+          {/* Botón Marcar como Pagada (Solo cuando está CERRADA) */}
+          {periodStatus === "CERRADA" && (
+            <button
+              onClick={handleMarkAsPaid}
+              disabled={actionLoading}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+              title="Marcar nómina como PAGADA e inmutable para contabilidad"
+            >
+              <CheckCircle2 className="w-4 h-4 text-white" />
+              <span>{actionLoading ? "Procesando..." : "Marcar como Pagada"}</span>
+            </button>
+          )}
+
           {/* Botón Cerrar / Reabrir Quincena */}
-          <button
-            onClick={handleToggleCloseQuincena}
-            disabled={actionLoading}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer ${
-              isClosed
-                ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
-                : "bg-slate-900 hover:bg-slate-800 text-white"
-            }`}
-          >
-            {isClosed ? (
-              <>
-                <Unlock className="w-4 h-4 text-amber-700" />
-                <span>{actionLoading ? "Procesando..." : "Reabrir Quincena"}</span>
-              </>
-            ) : (
-              <>
-                <Lock className="w-4 h-4 text-amber-400" />
-                <span>{actionLoading ? "Procesando..." : "Cerrar y Bloquear Quincena"}</span>
-              </>
-            )}
-          </button>
+          {periodStatus !== "PAGADA" ? (
+            <button
+              onClick={handleToggleCloseQuincena}
+              disabled={actionLoading}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer ${
+                isClosed
+                  ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                  : "bg-slate-900 hover:bg-slate-800 text-white"
+              }`}
+            >
+              {isClosed ? (
+                <>
+                  <Unlock className="w-4 h-4 text-amber-700" />
+                  <span>{actionLoading ? "Procesando..." : "Reabrir Quincena"}</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4 text-amber-400" />
+                  <span>{actionLoading ? "Procesando..." : "Cerrar Quincena"}</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 cursor-not-allowed"
+              title="Una quincena pagada es inmutable y no se puede reabrir"
+            >
+              <Lock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Inmutable (Pagada)</span>
+            </span>
+          )}
         </div>
       </div>
 
@@ -387,40 +464,72 @@ export default function QuincenalPayrollView({
       {/* Banner de Estado de Cierre de la Quincena */}
       <div
         className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
-          isClosed
-            ? "bg-red-500/10 border-red-500/30 text-red-950 shadow-xs"
-            : "bg-emerald-500/10 border-emerald-500/20 text-emerald-950"
+          periodStatus === "PAGADA"
+            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-950 shadow-xs"
+            : periodStatus === "CERRADA"
+            ? "bg-amber-500/10 border-amber-500/30 text-amber-950 shadow-xs"
+            : "bg-slate-100 border-slate-200 text-slate-800"
         }`}
       >
         <div className="flex items-center gap-3">
           <div
             className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 ${
-              isClosed
-                ? "bg-red-600 text-white shadow-sm"
-                : "bg-emerald-600 text-white shadow-sm"
+              periodStatus === "PAGADA"
+                ? "bg-emerald-600 text-white shadow-sm"
+                : periodStatus === "CERRADA"
+                ? "bg-amber-600 text-white shadow-sm"
+                : "bg-blue-600 text-white shadow-sm"
             }`}
           >
-            {isClosed ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
+            {periodStatus === "PAGADA" ? (
+              <CheckCircle2 className="w-5 h-5" />
+            ) : periodStatus === "CERRADA" ? (
+              <Lock className="w-5 h-5" />
+            ) : (
+              <Unlock className="w-5 h-5" />
+            )}
           </div>
           <div>
             <div className="font-bold text-sm flex items-center gap-2">
-              <span>{isClosed ? "Quincena Cerrada y Auditada" : "Quincena Abierta para Registro"}</span>
-              <span
-                className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-black ${
-                  isClosed
-                    ? "bg-red-600 text-white shadow-xs"
-                    : "bg-emerald-600 text-white shadow-xs"
-                }`}
-              >
-                {isClosed ? "🔴 CERRADA Y PAGADA" : "🟢 EN CURSO (Abierta para edición)"}
+              <span>
+                {periodStatus === "PAGADA"
+                  ? "Quincena Pagada y Archivada"
+                  : periodStatus === "CERRADA"
+                  ? "Quincena Cerrada (Pendiente de Pago)"
+                  : "Quincena Abierta para Registro"}
               </span>
+              {periodStatus === "PAGADA" ? (
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-black bg-emerald-600 text-white shadow-xs">
+                  ✅ Pagada (Inmutable)
+                </span>
+              ) : periodStatus === "CERRADA" ? (
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-black bg-amber-600 text-white shadow-xs">
+                  🔴 CERRADA (Pendiente de Pago)
+                </span>
+              ) : (
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-black bg-blue-600 text-white shadow-xs">
+                  🟢 EN CURSO (Abierta para edición)
+                </span>
+              )}
             </div>
             <div className="text-[11px] mt-0.5 space-y-1">
-              {isClosed ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span>🔒 Registros blindados contra edición o eliminación (403 Forbidden).</span>
+              {periodStatus === "PAGADA" ? (
+                <div className="flex flex-wrap items-center gap-2 text-emerald-900">
+                  <span>🔒 Liquidación finalizada e inmutable. Dispersión bancaria registrada (API bloqueada con HTTP 403).</span>
+                  {closedInfo?.paidByEmail && (
+                    <span className="bg-white/80 border border-emerald-300 px-2 py-0.5 rounded font-bold text-emerald-800">
+                      👤 Pagado por: {closedInfo.paidByEmail}
+                      {closedInfo.paidAt && (
+                        <> • {new Date(closedInfo.paidAt).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}</>
+                      )}
+                    </span>
+                  )}
+                </div>
+              ) : periodStatus === "CERRADA" ? (
+                <div className="flex flex-wrap items-center gap-2 text-amber-900">
+                  <span>🔒 Registros congelados para revisión contable. Pulsa &quot;Marcar como Pagada&quot; para archivar definitivamente.</span>
                   {closedInfo?.closedByEmail && (
-                    <span className="bg-white/80 border border-red-300 px-2 py-0.5 rounded font-bold text-red-800">
+                    <span className="bg-white/80 border border-amber-300 px-2 py-0.5 rounded font-bold text-amber-800">
                       👤 Auditor: {closedInfo.closedByEmail}
                       {closedInfo.closedAt && (
                         <> • {new Date(closedInfo.closedAt).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}</>
@@ -429,9 +538,19 @@ export default function QuincenalPayrollView({
                   )}
                 </div>
               ) : (
-                <p className="opacity-80">
-                  La Gerente puede revisar la liquidación en vivo. Una vez validada, pulsa &quot;Cerrar y Bloquear Quincena&quot; para congelar el período y auditarlo.
-                </p>
+                <div className="text-slate-600 flex flex-wrap items-center gap-2">
+                  <span>
+                    La Gerente puede revisar la liquidación en vivo. Una vez validada, pulsa &quot;Cerrar Quincena&quot; para congelar el período.
+                  </span>
+                  {closedInfo?.reopenedByEmail && (
+                    <span className="bg-white/80 border border-slate-300 px-2 py-0.5 rounded font-bold text-slate-700">
+                      🔄 Reabierta por: {closedInfo.reopenedByEmail}
+                      {closedInfo.reopenedAt && (
+                        <> • {new Date(closedInfo.reopenedAt).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}</>
+                      )}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </div>

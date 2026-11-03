@@ -66,8 +66,11 @@ export async function isPeriodClosedForDate(
 ): Promise<{
   isClosed: boolean;
   periodCode: string;
+  status?: string;
   closedAt?: Date | null;
   closedByEmail?: string | null;
+  paidAt?: Date | null;
+  paidByEmail?: string | null;
 }> {
   const { periodCode } = getPeriodCodeFromDate(date);
 
@@ -75,12 +78,15 @@ export async function isPeriodClosedForDate(
     where: { periodCode },
   });
 
-  if (period && period.status === "CERRADA") {
+  if (period && (period.status === "CERRADA" || period.status === "PAGADA")) {
     return {
       isClosed: true,
       periodCode,
+      status: period.status,
       closedAt: period.closedAt,
       closedByEmail: period.closedByEmail,
+      paidAt: period.paidAt,
+      paidByEmail: period.paidByEmail,
     };
   }
 

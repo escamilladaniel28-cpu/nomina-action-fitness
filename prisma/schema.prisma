@@ -37,6 +37,7 @@ enum UserStatus {
 enum PeriodStatus {
   EN_CURSO
   CERRADA
+  PAGADA
 }
 
 model User {
@@ -107,11 +108,15 @@ model PayrollPeriod {
   month         Int
   periodType    String       // "Q1", "Q2"
   status        PeriodStatus @default(EN_CURSO)
-  closedAt      DateTime?
-  closedById    String?
-  closedBy      User?        @relation("UserClosedPeriods", fields: [closedById], references: [id], onDelete: SetNull)
-  closedByEmail String?      // Auditoría: correo del usuario que ejecutó el cierre
-  notes         String?      // Observaciones de cierre contable
+  closedAt        DateTime?
+  closedById      String?
+  closedBy        User?        @relation("UserClosedPeriods", fields: [closedById], references: [id], onDelete: SetNull)
+  closedByEmail   String?      // Auditoría: correo del usuario que ejecutó el cierre
+  reopenedAt      DateTime?    // Auditoría: fecha de última reapertura
+  reopenedByEmail String?      // Auditoría: correo del admin que ejecutó la reapertura
+  paidAt          DateTime?    // Auditoría: fecha en que se marcó como pagada
+  paidByEmail     String?      // Auditoría: correo del usuario que marcó como pagada
+  notes           String?      // Observaciones de cierre contable
   totalAmount   Float?       // Snapshot de total liquidado en la quincena
   shiftsCount   Int?         // Snapshot cantidad de turnos liquidados
   createdAt     DateTime     @default(now())
