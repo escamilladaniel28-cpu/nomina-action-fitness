@@ -20,6 +20,7 @@ import {
 import { generateActionFitnessPaySlipPDF, PaySlipData } from "@/lib/payslip-pdf";
 import { splitDayAndNightMinutes, calculateShiftWithTimes } from "@/lib/calculations";
 import {
+  SMMLV_2026,
   LIMITE_AUXILIO_TRANSPORTE,
   AUXILIO_TRANSPORTE_MENSUAL,
   AUXILIO_TRANSPORTE_QUINCENAL,
@@ -319,8 +320,20 @@ export default function PaySlipModal({
   // BASE DE CÁLCULO DE DEDUCCIONES (IBC) DEFINITIVA:
   // Estrictamente: Básico + Recargos Nocturnos + Horas Extras + Dominicales/Festivos + Incapacidades.
   // El Auxilio de Transporte y el Auxilio de Movilidad quedan TOTALMENTE EXCLUIDOS (igual que Monta y Completar Turno).
+  //
+  // REGLA LEGAL DE SEGURIDAD SOCIAL (CST / Ley 100 Art. 18 / Decreto 780 de 2016):
+  // En ningún caso la base IBC podrá ser inferior al SMMLV mensual ($1.750.905 COP)
+  // o su proporción por días trabajados en quincena ($875.453 COP para 15 días).
   // =========================================================================
-  const ibcBase = Math.max(0, basicNum + supplementaryNum + holidayPayNum + disabilityNum);
+  const calculatedIbc = basicNum + supplementaryNum + holidayPayNum + disabilityNum;
+  const periodDays = periodType === "MES_COMPLETO" ? 30 : 15;
+  const effectiveDaysForIbc = Math.min(transportDays, periodDays);
+  const minLegalIbc =
+    employee.baseSalary >= SMMLV_2026 && effectiveDaysForIbc > 0
+      ? Math.round((SMMLV_2026 / 30) * effectiveDaysForIbc)
+      : 0;
+
+  const ibcBase = Math.max(calculatedIbc, minLegalIbc);
 
   // Deducciones legales de ley: 4% EPS y 4% AFP sobre el IBC
   const healthContribution = Math.round(ibcBase * 0.04);
@@ -612,14 +625,24 @@ export default function PaySlipModal({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <span className="text-[10px] font-semibold text-slate-600 block mb-1">
-                        Horas dominicales:
+                        Horas dominicales (1.90x):
                       </span>
                       <input
                         type="number"
                         min="0"
                         step="any"
                         value={holidayHoursInput}
-                        onChange={(e) => setHolidayHoursInput(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setHolidayHoursInput(val);
+                          const clean = val.replace(/,/g, ".");
+                          const hrs = parseFloat(clean);
+                          if (!isNaN(hrs) && hrs >= 0) {
+                            // Cálculo estricto de punto flotante exacto: (horas * (baseSalary / 210) * 1.90)
+                            const exact = hrs * (employee.baseSalary / 210) * 1.90;
+                            setHolidayPayInput(String(Math.round(exact)));
+                          }
+                        }}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         placeholder="0"
                       />
@@ -642,6 +665,9 @@ export default function PaySlipModal({
                       </div>
                     </div>
                   </div>
+                  <p className="text-[10px] text-slate-400">
+                    Fórmula exacta: {holidayHoursInput || 0}h x (${(employee.baseSalary / 210).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/h) x 1.90x = ${Math.round((parseFloat(holidayHoursInput) || 0) * (employee.baseSalary / 210) * 1.90).toLocaleString("es-CO")} COP
+                  </p>
                 </div>
 
                 {/* ======================================================= */}

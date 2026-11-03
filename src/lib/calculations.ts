@@ -125,6 +125,18 @@ export function calculateNightSurcharge(baseSalary: number, nightHours: number):
 }
 
 /**
+ * Calcula el valor del trabajo en Dominical o Festivo (factor 1.90x legal Action Fitness / CST Art. 179):
+ * Fórmula estricta con punto flotante exacto:
+ * (holidayHours * (baseSalary / 210) * 1.90)
+ * El redondeo (Math.round) se realiza únicamente al final para el valor total en pesos COP.
+ */
+export function calculateHolidayPay(baseSalary: number, holidayHours: number): number {
+  if (baseSalary <= 0 || holidayHours <= 0) return 0;
+  const exact = holidayHours * (baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR) * PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER;
+  return Math.round(exact);
+}
+
+/**
  * Motor de cálculo con tiempos reales de turno:
  * - Calcula minutos exactos de Bloque 1 + Bloque 2 opcional
  * - Desglosa minutos diurnos (06:00 a 19:00) y nocturnos (19:00 a 06:00)
