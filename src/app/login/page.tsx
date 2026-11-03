@@ -55,6 +55,15 @@ function LoginForm() {
     setIsPinModalOpen(true);
     setPin("");
     setPinError(null);
+    setIsVerifyingPin(false);
+  };
+
+  // Cerrar y limpiar Modal de PIN
+  const handleClosePinModal = () => {
+    setIsPinModalOpen(false);
+    setPin("");
+    setPinError(null);
+    setIsVerifyingPin(false);
   };
 
   // Validación y Login del PIN en el Modal de Seguridad
@@ -80,7 +89,15 @@ function LoginForm() {
       });
 
       if (res?.error) {
-        setPinError(res.error === "CredentialsSignin" ? "PIN o credenciales incorrectas" : res.error);
+        if (
+          res.error === "CredentialsSignin" ||
+          res.error.toLowerCase().includes("contraseña") ||
+          res.error.toLowerCase().includes("pin")
+        ) {
+          setPinError("PIN de seguridad incorrecto. Intenta de nuevo.");
+        } else {
+          setPinError(res.error);
+        }
         setIsVerifyingPin(false);
         setPin("");
         pinInputRef.current?.focus();
@@ -88,8 +105,10 @@ function LoginForm() {
         window.location.href = "/admin";
       }
     } catch (err: any) {
-      setPinError(err?.message || "Ocurrió un error al autenticar como Gerente, intenta de nuevo");
+      setPinError("PIN de seguridad incorrecto. Intenta de nuevo.");
       setIsVerifyingPin(false);
+      setPin("");
+      pinInputRef.current?.focus();
     }
   };
 
@@ -245,7 +264,7 @@ function LoginForm() {
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget && !isVerifyingPin) {
-              setIsPinModalOpen(false);
+              handleClosePinModal();
             }
           }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
@@ -269,7 +288,7 @@ function LoginForm() {
 
               <button
                 type="button"
-                onClick={() => setIsPinModalOpen(false)}
+                onClick={handleClosePinModal}
                 disabled={isVerifyingPin}
                 className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
                 title="Cerrar"
@@ -310,7 +329,10 @@ function LoginForm() {
                   autoComplete="one-time-code"
                   placeholder="••••"
                   value={pin}
-                  onChange={(e) => setPin(e.target.value)}
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    if (pinError) setPinError(null);
+                  }}
                   disabled={isVerifyingPin}
                   className="w-full py-3.5 px-4 bg-slate-50 border-2 border-amber-400 rounded-xl text-2xl font-black text-slate-900 text-center tracking-[0.5em] focus:outline-none focus:ring-4 focus:ring-amber-500/20 focus:border-amber-500 focus:bg-white shadow-inner transition-all placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-300 disabled:opacity-50"
                 />
@@ -320,7 +342,7 @@ function LoginForm() {
               <div className="grid grid-cols-2 gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsPinModalOpen(false)}
+                  onClick={handleClosePinModal}
                   disabled={isVerifyingPin}
                   className="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer"
                 >
