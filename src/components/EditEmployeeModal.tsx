@@ -27,7 +27,7 @@ interface LocationItem {
 interface EditEmployeeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (updatedEmp?: any) => void;
   employee: {
     id: string;
     name: string;
@@ -142,7 +142,7 @@ export default function EditEmployeeModal({
         throw new Error(json.error || "Error al actualizar empleado");
       }
 
-      onSuccess();
+      onSuccess(json.employee);
       onClose();
     } catch (err: any) {
       setError(err?.message || "Ocurrió un error al guardar los cambios");

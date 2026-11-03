@@ -115,7 +115,8 @@ export default function AdminPage() {
   const [expandedEmployeeId, setExpandedEmployeeId] = useState<string | null>(null);
 
   // Modal de Perfil 360 del colaborador
-  const [profile360EmployeeId, setProfile360EmployeeId] = useState<string | null>(null);
+  const [selectedEmployee, setSelectedEmployee] = useState<any | null>(null);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
 
   // Modal de desprendible Action Fitness
   const [paySlipEmployee, setPaySlipEmployee] = useState<EmployeeMetric | null>(null);
@@ -149,10 +150,10 @@ export default function AdminPage() {
     }
   };
 
-  // Selector de vista: Nómina Quincenal vs Trabajo Suplementario Mensual vs Solicitudes Pendientes
+  // Selector de vista: Trabajo Suplementario Mensual vs Nómina Quincenal vs Solicitudes Pendientes
   const [activeView, setActiveView] = useState<
-    "NOMINA_QUINCENAL" | "CONSOLIDADO_MENSUAL" | "SOLICITUDES_PENDIENTES"
-  >("NOMINA_QUINCENAL");
+    "CONSOLIDADO_MENSUAL" | "NOMINA_QUINCENAL" | "SOLICITUDES_PENDIENTES"
+  >("CONSOLIDADO_MENSUAL");
 
   const [pendingCount, setPendingCount] = useState<number>(0);
 
@@ -193,7 +194,8 @@ export default function AdminPage() {
       const roleParam = selectedRole && selectedRole !== "ALL" ? `&role=${selectedRole}` : "";
       const periodParam = `&period=${selectedPeriod}`;
       const res = await fetch(
-        `/api/admin/consolidated?year=${selectedYear}&month=${selectedMonth}${locParam}${roleParam}${periodParam}`
+        `/api/admin/consolidated?year=${selectedYear}&month=${selectedMonth}${locParam}${roleParam}${periodParam}&_t=${Date.now()}`,
+        { cache: "no-store" }
       );
       if (res.status === 401 || res.status === 403) {
         router.push("/login?callbackUrl=/admin");
@@ -256,8 +258,21 @@ export default function AdminPage() {
   };
 
   const filteredData = data.filter((item) => {
-    if (selectedRole === "ALL") return true;
-    return item.employee.role === selectedRole;
+    if (selectedRole !== "ALL" && item.employee.role !== selectedRole) {
+      return false;
+    }
+    if (selectedLocationId !== "ALL") {
+      const isBaseLoc =
+        item.employee.locationId === selectedLocationId ||
+        item.employee.location?.id === selectedLocationId;
+      const hasShiftsInLoc = item.workLogs?.some(
+        (l: any) =>
+          l.locationId === selectedLocationId ||
+          l.location?.id === selectedLocationId
+      );
+      if (!isBaseLoc && !hasShiftsInLoc) return false;
+    }
+    return true;
   });
 
   const totalNominaMes = filteredData.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
@@ -651,7 +666,8 @@ export default function AdminPage() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setProfile360EmployeeId(item.employee.id);
+                                  setSelectedEmployee(item.employee);
+                                  setIsProfileModalOpen(true);
                                 }}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
                                 title="Ver Perfil 360°, turnos y horas del colaborador"
@@ -886,9 +902,28 @@ export default function AdminPage() {
         <EditEmployeeModal
           isOpen={Boolean(editingEmployee)}
           onClose={() => setEditingEmployee(null)}
-          onSuccess={() => {
-            fetchConsolidatedData();
+          onSuccess={async (updatedEmp?: any) => {
+            setEditingEmployee(null);
+            if (updatedEmp) {
+              setData((prevData) =>
+                prevData.map((item) =>
+                  item.employee.id === updatedEmp.id
+                    ? {
+                        ...item,
+                        employee: {
+                          ...item.employee,
+                          ...updatedEmp,
+                          location: updatedEmp.location || item.employee.location,
+                          email: updatedEmp.user?.email || updatedEmp.email || item.employee.email,
+                        },
+                      }
+                    : item
+                )
+              );
+            }
+            await fetchConsolidatedData();
             fetchPendingCount();
+            router.refresh();
           }}
           employee={editingEmployee}
           locations={locations}
@@ -909,14 +944,18 @@ export default function AdminPage() {
       )}
 
       {/* Modal Perfil 360 del Colaborador */}
-      {profile360EmployeeId && (
+      {isProfileModalOpen && selectedEmployee && (
         <EmployeeProfile360Modal
-          isOpen={Boolean(profile360EmployeeId)}
-          onClose={() => setProfile360EmployeeId(null)}
-          employeeId={profile360EmployeeId}
+          isOpen={isProfileModalOpen}
+          onClose={() => {
+            setIsProfileModalOpen(false);
+            setSelectedEmployee(null);
+          }}
+          employee={selectedEmployee}
+          employeeId={selectedEmployee.id}
           locations={locations}
           onEditEmployee={(emp) => {
-            setProfile360EmployeeId(null);
+            setIsProfileModalOpen(false);
             setEditingEmployee(emp);
           }}
           onEditWorkLog={(log, emp) => {

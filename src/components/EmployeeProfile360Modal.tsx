@@ -31,7 +31,8 @@ interface LocationItem {
 interface EmployeeProfile360ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  employeeId: string | null;
+  employee?: any | null;
+  employeeId?: string | null;
   locations: LocationItem[];
   onEditEmployee: (emp: any) => void;
   onEditWorkLog: (log: any, emp: any) => void;
@@ -41,12 +42,15 @@ interface EmployeeProfile360ModalProps {
 export default function EmployeeProfile360Modal({
   isOpen,
   onClose,
+  employee,
   employeeId,
   locations,
   onEditEmployee,
   onEditWorkLog,
   onDataChanged,
 }: EmployeeProfile360ModalProps) {
+  const targetId = employeeId || employee?.id;
+
   const [data, setData] = useState<{
     employee: any;
     metrics: {
@@ -56,19 +60,21 @@ export default function EmployeeProfile360Modal({
       totalPayment: number;
       shiftsCount: number;
     };
-  } | null>(null);
+  } | null>(employee ? { employee, metrics: { totalHoursWorked: 0, totalOvertimeHours: 0, totalHolidayHours: 0, totalPayment: 0, shiftsCount: 0 } } : null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const fetchProfile = async () => {
-    if (!employeeId) return;
+    if (!targetId) return;
     setLoading(true);
     setError(null);
 
     try {
-      const res = await fetch(`/api/admin/employees/${employeeId}`);
+      const res = await fetch(`/api/admin/employees/${targetId}?_t=${Date.now()}`, {
+        cache: "no-store",
+      });
       const json = await res.json();
       if (!res.ok) {
         throw new Error(json.error || "Error al cargar el perfil del colaborador");
@@ -82,14 +88,12 @@ export default function EmployeeProfile360Modal({
   };
 
   useEffect(() => {
-    if (isOpen && employeeId) {
+    if (isOpen && targetId) {
       fetchProfile();
-    } else {
-      setData(null);
     }
-  }, [isOpen, employeeId]);
+  }, [isOpen, targetId]);
 
-  if (!isOpen || !employeeId) return null;
+  if (!isOpen || !targetId) return null;
 
   const handleDeleteShift = async (shift: any) => {
     const dateFormatted = new Date(shift.date).toLocaleDateString("es-CO", {

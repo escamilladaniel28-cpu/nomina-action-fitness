@@ -3,6 +3,9 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET(request: Request) {
   try {
     const session = await getServerSession(authOptions);
@@ -30,6 +33,20 @@ export async function GET(request: Request) {
     const startDate = new Date(Date.UTC(year, month - 1, startDay, 0, 0, 0, 0));
     const endDate = new Date(Date.UTC(year, month - 1, endDay, 23, 59, 59, 999));
 
+    // Resolver ID real de la sede si se envía nombre o UUID
+    let targetLocId: string | null = null;
+    if (locationId && locationId !== "ALL") {
+      const foundLoc = await prisma.location.findFirst({
+        where: {
+          OR: [
+            { id: locationId },
+            { name: { equals: locationId, mode: "insensitive" } },
+          ],
+        },
+      });
+      targetLocId = foundLoc ? foundLoc.id : locationId;
+    }
+
     const workLogsWhere: any = {
       date: {
         gte: startDate,
@@ -37,8 +54,8 @@ export async function GET(request: Request) {
       },
     };
 
-    if (locationId && locationId !== "ALL") {
-      workLogsWhere.locationId = locationId;
+    if (targetLocId) {
+      workLogsWhere.locationId = targetLocId;
     }
 
     const employeeWhere: any = {};
@@ -46,10 +63,22 @@ export async function GET(request: Request) {
       employeeWhere.role = role;
     }
 
-    if (locationId && locationId !== "ALL") {
-      employeeWhere.OR = [
-        { locationId: locationId },
-        { workLogs: { some: { locationId: locationId, date: { gte: startDate, lte: endDate } } } },
+    if (targetLocId) {
+      employeeWhere.AND = [
+        ...(employeeWhere.AND || []),
+        {
+          OR: [
+            { locationId: targetLocId },
+            {
+              workLogs: {
+                some: {
+                  locationId: targetLocId,
+                  date: { gte: startDate, lte: endDate },
+                },
+              },
+            },
+          ],
+        },
       ];
     }
 
