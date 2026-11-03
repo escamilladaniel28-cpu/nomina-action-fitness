@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -18,6 +18,8 @@ import {
   FileSpreadsheet,
   FileText,
   ReceiptText,
+  Search,
+  X,
 } from "lucide-react";
 import { formatMinutesToHours } from "@/lib/calculations";
 import { generatePayrollPDF } from "@/lib/pdf";
@@ -110,6 +112,7 @@ export default function AdminPage() {
   const [selectedLocationId, setSelectedLocationId] = useState<string>("ALL");
   const [selectedRole, setSelectedRole] = useState<string>("ALL");
   const [selectedPeriod, setSelectedPeriod] = useState<"ALL" | "Q1" | "Q2">("ALL");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [data, setData] = useState<EmployeeMetric[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [expandedEmployeeId, setExpandedEmployeeId] = useState<string | null>(null);
@@ -273,8 +276,20 @@ export default function AdminPage() {
     generatePayrollPDF(flattenedWorkLogs as any, monthLabel, locationLabel);
   };
 
-  // La tabla y métricas muestran estrictamente lo que devuelve el backend
-  const displayData = data;
+  // Filtrado en tiempo real por nombre o cédula
+  const filteredData = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return data;
+
+    return data.filter((item) => {
+      const name = (item.employee?.name || "").toLowerCase();
+      const doc = (item.employee?.documentNumber || "").toLowerCase();
+      return name.includes(q) || doc.includes(q);
+    });
+  }, [data, searchQuery]);
+
+  // La tabla y métricas muestran los datos filtrados en tiempo real
+  const displayData = filteredData;
 
   const totalNominaMes = displayData.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
   const totalHorasMes = displayData.reduce((acc, item) => acc + item.metrics.totalHoursWorked, 0);
@@ -325,6 +340,28 @@ export default function AdminPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Barra de Búsqueda por Nombre o Cédula */}
+            <div className="relative flex items-center bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all w-full sm:w-64 md:w-72">
+              <Search className="w-4 h-4 text-slate-400 shrink-0 mr-1.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por nombre o cédula..."
+                className="w-full bg-transparent text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="p-0.5 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-200 transition-colors shrink-0 ml-1 cursor-pointer"
+                  title="Borrar búsqueda"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
             {/* Filtro Multi-Sede Barranquilla */}
             <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
               <MapPin className="w-4 h-4 text-amber-500 ml-1.5" />
@@ -557,9 +594,16 @@ export default function AdminPage() {
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
           <div className="p-5 border-b border-slate-100 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-                Consolidado por Empleado ({monthLabel})
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide">
+                  Consolidado por Empleado ({monthLabel})
+                </h2>
+                {searchQuery && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                    {displayData.length} de {data.length} encontrados
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 Haz clic en una fila para ver el desglose diario o pulsa &quot;Generar Desprendible&quot; para liquidar
               </p>
@@ -571,8 +615,24 @@ export default function AdminPage() {
               Cargando consolidado del personal...
             </div>
           ) : displayData.length === 0 ? (
-            <div className="p-12 text-center text-xs text-slate-400">
-              No hay empleados con el filtro seleccionado en la base de datos.
+            <div className="p-12 text-center text-xs text-slate-400 space-y-3">
+              {searchQuery ? (
+                <>
+                  <p className="font-semibold text-slate-700 text-sm">
+                    No se encontraron colaboradores que coincidan con &quot;{searchQuery}&quot;.
+                  </p>
+                  <p className="text-slate-400">Verifica el nombre o número de cédula ingresado.</p>
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Limpiar búsqueda
+                  </button>
+                </>
+              ) : (
+                <p>No hay empleados con el filtro seleccionado en la base de datos.</p>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
