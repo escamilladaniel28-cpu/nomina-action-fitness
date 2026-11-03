@@ -765,7 +765,7 @@ export default function AdminPage() {
 
         {/* Barra de Navegación y Botón de Analíticas */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs">
-          <div className="w-full sm:w-auto overflow-x-auto whitespace-nowrap pb-1 sm:pb-0">
+          <div className="w-full sm:w-auto overflow-x-auto whitespace-nowrap pb-1 sm:pb-0 px-3 sm:px-0">
             <div className="flex items-center gap-2 min-w-max">
               <button
                 onClick={() => setActiveView("CONSOLIDADO_MENSUAL")}
@@ -955,37 +955,37 @@ export default function AdminPage() {
                             setSelectedEmployee(item.employee);
                             setIsProfileModalOpen(true);
                           }}
-                          className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
+                          className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-4 h-4" />
                           <span>Detalle</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setPaySlipEmployee(item)}
-                          className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
+                          className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
                         >
-                          <ReceiptText className="w-3.5 h-3.5" />
+                          <ReceiptText className="w-4 h-4" />
                           <span>Desprendible</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setEditingEmployee(item.employee)}
-                          className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer border border-slate-300 shrink-0"
+                          className="min-w-[44px] min-h-[44px] p-2.5 flex items-center justify-center bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 rounded-xl transition-all cursor-pointer border border-slate-300 shrink-0"
                           title="Editar colaborador"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-4 h-4" />
                         </button>
 
                         <button
                           type="button"
                           onClick={() => toggleExpand(item.employee.id)}
-                          className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer border border-slate-300 shrink-0"
+                          className="min-w-[44px] min-h-[44px] p-2.5 flex items-center justify-center bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 rounded-xl transition-all cursor-pointer border border-slate-300 shrink-0"
                           title={isExpanded ? "Ocultar turnos" : "Ver turnos"}
                         >
-                          {isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-blue-600" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          {isExpanded ? <ChevronUp className="w-4 h-4 text-blue-600" /> : <ChevronDown className="w-4 h-4 text-slate-600" />}
                         </button>
                       </div>
 

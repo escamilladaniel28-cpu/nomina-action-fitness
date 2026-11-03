@@ -149,52 +149,52 @@ export default function Home() {
 
         {/* 3 Tarjetas de Resumen */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5">
-          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider truncate">
                 {isAdmin ? "Colaboradores Activos" : "Mi Cargo / Rol"}
               </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mt-1">
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tracking-tight truncate">
                 {isAdmin ? employees.length : myEmployeeProfile?.role || "COLABORADOR"}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-400 mt-1 truncate">
                 {isAdmin ? "Equipo en nómina" : `C.C. ${myEmployeeProfile?.documentNumber || "N/A"}`}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <Users className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
             </div>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider truncate">
                 {isAdmin ? "Horas Registradas" : "Mis Horas Laboradas"}
               </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mt-1">
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tracking-tight font-mono truncate">
                 {Math.round(totalHoras * 100) / 100}{" "}
-                <span className="text-xs font-semibold text-slate-400">hrs</span>
+                <span className="text-xs font-semibold text-slate-400 font-sans">hrs</span>
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-400 mt-1 truncate">
                 {isAdmin ? "Total general turnos" : `${logs.length} turnos registrados`}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
               <Clock className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600" />
             </div>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider truncate">
                 {isAdmin ? "Total Suplementario" : "Total Devengado Turnos"}
               </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-black text-emerald-600 mt-1">
+              <p className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1.5 tracking-tight font-mono truncate">
                 ${totalNomina.toLocaleString("es-CO")}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Pesos colombianos (COP)</p>
+              <p className="text-[11px] text-slate-400 mt-1">Pesos colombianos (COP)</p>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
               <DollarSign className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600" />
             </div>
           </div>
