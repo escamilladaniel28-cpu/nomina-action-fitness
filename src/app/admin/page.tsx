@@ -30,6 +30,7 @@ import BulkEmployeeUploadModal from "@/components/BulkEmployeeUploadModal";
 import EditEmployeeModal from "@/components/EditEmployeeModal";
 import EditWorkLogModal from "@/components/EditWorkLogModal";
 import EmployeeProfile360Modal from "@/components/EmployeeProfile360Modal";
+import ExecutiveAnalyticsDashboard from "@/components/ExecutiveAnalyticsDashboard";
 import { UserCheck, Upload, MapPin, Pencil, Trash2, Eye } from "lucide-react";
 
 interface EmployeeMetric {
@@ -537,60 +538,13 @@ export default function AdminPage() {
           />
         ) : (
           <>
-            {/* 4 Tarjetas de Resumen Gerencial Mensual */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Personal</p>
-              <p className="text-3xl font-black text-slate-900 mt-1">{displayData.length}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Empleados evaluados</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Users className="w-6 h-6 text-blue-600" />
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Horas del Mes</p>
-              <p className="text-3xl font-black text-slate-900 mt-1">
-                {Math.round(totalHorasMes * 100) / 100}{" "}
-                <span className="text-xs font-semibold text-slate-400">hrs</span>
-              </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Total horas laboradas</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-              <Clock className="w-6 h-6 text-sky-600" />
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Extras y Festivas</p>
-              <p className="text-3xl font-black text-amber-600 mt-1">
-                {Math.round((totalHorasExtrasMes + totalHorasFestivasMes) * 100) / 100}{" "}
-                <span className="text-xs font-semibold text-slate-400">hrs</span>
-              </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">HED + Recargo Festivo</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Sparkles className="w-6 h-6 text-amber-600" />
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Costo Suplementario</p>
-              <p className="text-3xl font-black text-emerald-600 mt-1">
-                ${totalNominaMes.toLocaleString("es-CO")}
-              </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Total a liquidar (COP)</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <DollarSign className="w-6 h-6 text-emerald-600" />
-            </div>
-          </div>
-        </div>
+            {/* Panel de Analítica y KPIs Directivos con Recharts */}
+            <ExecutiveAnalyticsDashboard
+              data={displayData}
+              locations={locations}
+              monthLabel={monthLabel}
+              selectedPeriod={selectedPeriod}
+            />
 
         {/* Tabla Consolidada por Empleado */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
