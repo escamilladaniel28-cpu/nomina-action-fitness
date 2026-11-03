@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateShiftWithTimes } from "@/lib/calculations";
+import { isPeriodClosedForDate } from "@/lib/payroll-period-utils";
 
 export async function DELETE(
   request: Request,
@@ -25,12 +26,11 @@ export async function DELETE(
     }
 
     // BLOQUEO LEGAL POR CIERRE DE QUINCENA:
-    // Si la quincena está cerrada, nadie puede eliminar el registro
-    if (workLog.isClosed) {
+    const periodCheck = await isPeriodClosedForDate(workLog.date, prisma);
+    if (workLog.isClosed || periodCheck.isClosed) {
       return NextResponse.json(
         {
-          error:
-            "Acción denegada: Este turno pertenece a una quincena ya cerrada y archivada por la Gerencia. No puede ser eliminado ni modificado.",
+          error: `Acción denegada: Este turno pertenece a la quincena ${periodCheck.periodCode}, la cual ya ha sido CERRADA y PAGADA (Cerrada por ${periodCheck.closedByEmail || "Gerencia"}). No puede ser eliminado.`,
         },
         { status: 403 }
       );
@@ -78,11 +78,11 @@ export async function PUT(
     }
 
     // BLOQUEO LEGAL POR CIERRE DE QUINCENA
-    if (workLog.isClosed) {
+    const periodCheck = await isPeriodClosedForDate(workLog.date, prisma);
+    if (workLog.isClosed || periodCheck.isClosed) {
       return NextResponse.json(
         {
-          error:
-            "Acción denegada: Este turno pertenece a una quincena ya cerrada por la Gerencia. No se permiten modificaciones.",
+          error: `Acción denegada: Este turno pertenece a la quincena ${periodCheck.periodCode}, la cual ya ha sido CERRADA y PAGADA por la Gerencia. No se permiten modificaciones.`,
         },
         { status: 403 }
       );

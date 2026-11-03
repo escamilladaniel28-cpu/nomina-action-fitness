@@ -34,17 +34,23 @@ enum UserStatus {
   INACTIVE
 }
 
+enum PeriodStatus {
+  EN_CURSO
+  CERRADA
+}
+
 model User {
-  id          String     @id @default(uuid())
-  email       String     @unique
-  password    String
-  securityPin String?    // PIN de seguridad para Admin (hasheado con bcrypt)
-  role        UserRole   @default(EMPLOYEE)
-  status      UserStatus @default(PENDING)
-  employeeId  String?    @unique
-  employee    Employee?  @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id            String          @id @default(uuid())
+  email         String          @unique
+  password      String
+  securityPin   String?         // PIN de seguridad para Admin (hasheado con bcrypt)
+  role          UserRole        @default(EMPLOYEE)
+  status        UserStatus      @default(PENDING)
+  employeeId    String?         @unique
+  employee      Employee?       @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  closedPeriods PayrollPeriod[] @relation("UserClosedPeriods")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 }
 
 model Location {
@@ -92,4 +98,24 @@ model WorkLog {
   totalPayment Float     // Total liquidado en COP
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+}
+
+model PayrollPeriod {
+  id            String       @id @default(uuid())
+  periodCode    String       @unique // ej. "2026-10-Q1", "2026-10-Q2"
+  year          Int
+  month         Int
+  periodType    String       // "Q1", "Q2"
+  status        PeriodStatus @default(EN_CURSO)
+  closedAt      DateTime?
+  closedById    String?
+  closedBy      User?        @relation("UserClosedPeriods", fields: [closedById], references: [id], onDelete: SetNull)
+  closedByEmail String?      // Auditoría: correo del usuario que ejecutó el cierre
+  notes         String?      // Observaciones de cierre contable
+  totalAmount   Float?       // Snapshot de total liquidado en la quincena
+  shiftsCount   Int?         // Snapshot cantidad de turnos liquidados
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([year, month, periodType])
 }

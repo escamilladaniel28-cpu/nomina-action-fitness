@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateShiftWithTimes } from "@/lib/calculations";
+import { isPeriodClosedForDate } from "@/lib/payroll-period-utils";
 import {
   EXACT_SHIFTS,
   getShiftScheduleForDate,
@@ -157,36 +158,12 @@ export async function POST(request: Request) {
     // VERIFICACIÓN DE PERÍODO / QUINCENA CERRADA:
     // Si la quincena de esta fecha ya fue cerrada por la Gerencia, se prohíbe crear turnos
     const targetDateForPeriod = new Date(date);
-    const dateStrForPeriod =
-      typeof date === "string"
-        ? date.split("T")[0]
-        : targetDateForPeriod.toISOString().split("T")[0];
-    const [pY, pM, pD] = dateStrForPeriod.split("-").map(Number);
-    const periodStart =
-      pD <= 15
-        ? new Date(Date.UTC(pY, pM - 1, 1, 0, 0, 0))
-        : new Date(Date.UTC(pY, pM - 1, 16, 0, 0, 0));
-    const periodEnd =
-      pD <= 15
-        ? new Date(Date.UTC(pY, pM - 1, 15, 23, 59, 59))
-        : new Date(Date.UTC(pY, pM, 0, 23, 59, 59));
-
-    const isPeriodClosed = await prisma.workLog.findFirst({
-      where: {
-        date: {
-          gte: periodStart,
-          lte: periodEnd,
-        },
-        isClosed: true,
-      },
-    });
-
-    if (isPeriodClosed) {
+    // BLOQUEO LEGAL POR CIERRE DE QUINCENA
+    const periodCheck = await isPeriodClosedForDate(date, prisma);
+    if (periodCheck.isClosed) {
       return NextResponse.json(
         {
-          error: `Acceso restringido: La quincena correspondiente al ${
-            pD <= 15 ? "01 al 15" : "16 al 30"
-          } de esa fecha ya ha sido cerrada y archivada por la Gerencia. No se pueden agregar nuevos registros en un período cerrado.`,
+          error: `Acción denegada: La quincena ${periodCheck.periodCode} ya ha sido CERRADA y PAGADA por la Gerencia (Cerrada por ${periodCheck.closedByEmail || "Gerencia"}). No se pueden agregar nuevos registros en un período cerrado.`,
         },
         { status: 403 }
       );

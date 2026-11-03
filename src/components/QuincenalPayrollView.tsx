@@ -80,6 +80,11 @@ export default function QuincenalPayrollView({
   const [workLogs, setWorkLogs] = useState<WorkLog[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [isClosed, setIsClosed] = useState<boolean>(false);
+  const [closedInfo, setClosedInfo] = useState<{
+    closedAt: string | null;
+    closedByEmail: string | null;
+    periodCode: string;
+  } | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -104,6 +109,11 @@ export default function QuincenalPayrollView({
       if (statusRes.ok) {
         const statusData = await statusRes.json();
         setIsClosed(Boolean(statusData.isClosed));
+        setClosedInfo({
+          closedAt: statusData.closedAt,
+          closedByEmail: statusData.closedByEmail,
+          periodCode: statusData.periodCode,
+        });
       }
 
       // 2. Obtener empleados actualizados
@@ -378,43 +388,57 @@ export default function QuincenalPayrollView({
       <div
         className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
           isClosed
-            ? "bg-amber-50 border-amber-300 text-amber-950 shadow-xs"
-            : "bg-emerald-50/70 border-emerald-200 text-emerald-950"
+            ? "bg-red-500/10 border-red-500/30 text-red-950 shadow-xs"
+            : "bg-emerald-500/10 border-emerald-500/20 text-emerald-950"
         }`}
       >
         <div className="flex items-center gap-3">
           <div
             className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 ${
               isClosed
-                ? "bg-amber-500 text-white shadow-sm"
-                : "bg-emerald-500 text-white shadow-sm"
+                ? "bg-red-600 text-white shadow-sm"
+                : "bg-emerald-600 text-white shadow-sm"
             }`}
           >
             {isClosed ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
           </div>
           <div>
             <div className="font-bold text-sm flex items-center gap-2">
-              <span>{isClosed ? "Quincena Cerrada y Protegida" : "Quincena Abierta para Registro"}</span>
+              <span>{isClosed ? "Quincena Cerrada y Auditada" : "Quincena Abierta para Registro"}</span>
               <span
-                className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
+                className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-black ${
                   isClosed
-                    ? "bg-amber-200 text-amber-900 border border-amber-400"
-                    : "bg-emerald-200 text-emerald-900 border border-emerald-300"
+                    ? "bg-red-600 text-white shadow-xs"
+                    : "bg-emerald-600 text-white shadow-xs"
                 }`}
               >
-                {isClosed ? "🔒 REGISTROS BLOQUEADOS" : "🟢 PERMITE EDICIÓN"}
+                {isClosed ? "🔴 CERRADA Y PAGADA" : "🟢 EN CURSO (Abierta para edición)"}
               </span>
             </div>
-            <p className="text-[11px] opacity-80 mt-0.5">
-              {isClosed
-                ? "Los registros de turnos de este período están blindados. Ningún empleado ni coordinador puede editarlos o eliminarlos."
-                : "La Gerente puede revisar la liquidación en vivo. Una vez validada, pulsa 'Cerrar y Bloquear Quincena' para congelar el período."}
-            </p>
+            <div className="text-[11px] mt-0.5 space-y-1">
+              {isClosed ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>🔒 Registros blindados contra edición o eliminación (403 Forbidden).</span>
+                  {closedInfo?.closedByEmail && (
+                    <span className="bg-white/80 border border-red-300 px-2 py-0.5 rounded font-bold text-red-800">
+                      👤 Auditor: {closedInfo.closedByEmail}
+                      {closedInfo.closedAt && (
+                        <> • {new Date(closedInfo.closedAt).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}</>
+                      )}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="opacity-80">
+                  La Gerente puede revisar la liquidación en vivo. Una vez validada, pulsa &quot;Cerrar y Bloquear Quincena&quot; para congelar el período y auditarlo.
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
         <div className="text-right shrink-0">
-          <span className="font-mono text-xs font-bold text-slate-700 bg-white/80 px-3 py-1 rounded-lg border border-current/20">
+          <span className="font-mono text-xs font-bold text-slate-700 bg-white/80 px-3 py-1 rounded-lg border border-slate-300">
             {workLogs.length} turnos registrados en el período
           </span>
         </div>

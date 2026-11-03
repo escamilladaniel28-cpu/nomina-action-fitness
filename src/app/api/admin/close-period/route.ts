@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getPeriodDateRange } from "@/lib/payroll-period-utils";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET(request: Request) {
   try {
@@ -11,50 +15,69 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const year = parseInt(searchParams.get("year") || String(new Date().getFullYear()));
-    const month = parseInt(searchParams.get("month") || String(new Date().getMonth() + 1));
-    const periodType = searchParams.get("periodType") || "QUINCENA_1";
+    const now = new Date();
+    const year = parseInt(searchParams.get("year") || String(now.getFullYear()));
+    const month = parseInt(searchParams.get("month") || String(now.getMonth() + 1));
+    const periodTypeParam = searchParams.get("periodType") || "Q1";
+    const periodType = periodTypeParam === "Q2" || periodTypeParam === "QUINCENA_2" ? "Q2" : "Q1";
 
-    const isQ1 = periodType === "QUINCENA_1";
-    const startDay = isQ1 ? 1 : 16;
-    const endDay = isQ1 ? 15 : new Date(year, month, 0).getDate();
+    const periodCode = `${year}-${String(month).padStart(2, "0")}-${periodType}`;
 
-    const startDate = new Date(Date.UTC(year, month - 1, startDay, 0, 0, 0, 0));
-    const endDate = new Date(Date.UTC(year, month - 1, endDay, 23, 59, 59, 999));
-
-    const totalLogs = await prisma.workLog.count({
-      where: {
-        date: {
-          gte: startDate,
-          lte: endDate,
+    // Buscar o verificar registro en PayrollPeriod
+    const periodRecord = await prisma.payrollPeriod.findUnique({
+      where: { periodCode },
+      include: {
+        closedBy: {
+          select: {
+            id: true,
+            email: true,
+          },
         },
       },
     });
 
-    const closedLogs = await prisma.workLog.count({
-      where: {
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
-        isClosed: true,
-      },
-    });
+    const { startDate, endDate } = getPeriodDateRange(year, month, periodType);
 
-    const isClosed = totalLogs > 0 && closedLogs === totalLogs;
-    const isPartiallyClosed = closedLogs > 0;
+    const [totalLogs, totalPaymentAgg] = await Promise.all([
+      prisma.workLog.count({
+        where: {
+          date: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+      }),
+      prisma.workLog.aggregate({
+        where: {
+          date: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+        _sum: {
+          totalPayment: true,
+        },
+      }),
+    ]);
+
+    const isClosed = periodRecord?.status === "CERRADA";
 
     return NextResponse.json({
+      periodCode,
       year,
       month,
       periodType,
-      isClosed: isClosed || isPartiallyClosed,
-      totalLogs,
-      closedLogs,
-      openLogs: totalLogs - closedLogs,
+      status: isClosed ? "CERRADA" : "EN_CURSO",
+      isClosed,
+      closedAt: periodRecord?.closedAt || null,
+      closedById: periodRecord?.closedById || null,
+      closedByEmail: periodRecord?.closedByEmail || periodRecord?.closedBy?.email || null,
+      notes: periodRecord?.notes || null,
+      totalLogs: periodRecord?.shiftsCount ?? totalLogs,
+      totalPayment: periodRecord?.totalAmount ?? (totalPaymentAgg._sum.totalPayment || 0),
     });
   } catch (error) {
-    console.error("Error checking quincena status:", error);
+    console.error("Error al consultar estado de quincena:", error);
     return NextResponse.json({ error: "Error al verificar el estado de la quincena" }, { status: 500 });
   }
 }
@@ -67,22 +90,72 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { year, month, periodType, action = "CLOSE" } = body;
+    const { year, month, periodType: rawPeriodType, action = "CLOSE", notes } = body;
 
-    if (!year || !month || !periodType) {
-      return NextResponse.json({ error: "Año, mes y tipo de quincena son requeridos" }, { status: 400 });
+    if (!year || !month || !rawPeriodType) {
+      return NextResponse.json({ error: "Año, mes y período son requeridos" }, { status: 400 });
     }
 
-    const isQ1 = periodType === "QUINCENA_1";
-    const startDay = isQ1 ? 1 : 16;
-    const endDay = isQ1 ? 15 : new Date(year, month, 0).getDate();
+    const periodType = rawPeriodType === "Q2" || rawPeriodType === "QUINCENA_2" ? "Q2" : "Q1";
+    const periodCode = `${year}-${String(month).padStart(2, "0")}-${periodType}`;
+    const isClosing = action === "CLOSE";
 
-    const startDate = new Date(Date.UTC(year, month - 1, startDay, 0, 0, 0, 0));
-    const endDate = new Date(Date.UTC(year, month - 1, endDay, 23, 59, 59, 999));
+    const { startDate, endDate, startDay, endDay } = getPeriodDateRange(year, month, periodType);
 
-    const newClosedState = action === "CLOSE";
+    // Calcular snapshots en caso de cierre
+    const [totalLogs, totalPaymentAgg] = await Promise.all([
+      prisma.workLog.count({
+        where: {
+          date: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+      }),
+      prisma.workLog.aggregate({
+        where: {
+          date: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+        _sum: {
+          totalPayment: true,
+        },
+      }),
+    ]);
 
-    const updateResult = await prisma.workLog.updateMany({
+    const userEmail = session.user.email || "admin@actionfitness.com";
+
+    // 1. Actualizar o crear registro en PayrollPeriod
+    const updatedPeriod = await prisma.payrollPeriod.upsert({
+      where: { periodCode },
+      create: {
+        periodCode,
+        year: Number(year),
+        month: Number(month),
+        periodType,
+        status: isClosing ? "CERRADA" : "EN_CURSO",
+        closedAt: isClosing ? new Date() : null,
+        closedById: isClosing ? session.user.id || null : null,
+        closedByEmail: isClosing ? userEmail : null,
+        notes: notes || (isClosing ? "Cierre formal de nómina contable" : "Reapertura de quincena"),
+        totalAmount: totalPaymentAgg._sum.totalPayment || 0,
+        shiftsCount: totalLogs,
+      },
+      update: {
+        status: isClosing ? "CERRADA" : "EN_CURSO",
+        closedAt: isClosing ? new Date() : null,
+        closedById: isClosing ? session.user.id || null : null,
+        closedByEmail: isClosing ? userEmail : null,
+        notes: notes || (isClosing ? "Cierre formal de nómina contable" : "Reapertura de quincena"),
+        totalAmount: totalPaymentAgg._sum.totalPayment || 0,
+        shiftsCount: totalLogs,
+      },
+    });
+
+    // 2. Marcar/desmarcar todos los WorkLogs de ese rango de fechas
+    await prisma.workLog.updateMany({
       where: {
         date: {
           gte: startDate,
@@ -90,23 +163,21 @@ export async function POST(request: Request) {
         },
       },
       data: {
-        isClosed: newClosedState,
+        isClosed: isClosing,
       },
     });
 
-    const quincenaLabel = isQ1 ? "Quincena 1 (01 al 15)" : `Quincena 2 (16 al ${endDay})`;
+    const quincenaLabel = `${periodType === "Q1" ? "Quincena 1 (01 al 15)" : `Quincena 2 (16 al ${endDay})`} de ${month}/${year}`;
 
     return NextResponse.json({
       success: true,
-      action,
-      isClosed: newClosedState,
-      count: updateResult.count,
-      message: newClosedState
-        ? `¡${quincenaLabel} cerrada con éxito! ${updateResult.count} registros han sido bloqueados contra edición o eliminación.`
-        : `¡${quincenaLabel} reabierta con éxito! ${updateResult.count} registros ahora pueden ser modificados.`,
+      period: updatedPeriod,
+      message: isClosing
+        ? `La ${quincenaLabel} ha sido CERRADA y BLOQUEADA exitosamente por ${userEmail}. No se permitirán modificaciones.`
+        : `La ${quincenaLabel} ha sido REABIERTA para edición.`,
     });
   } catch (error) {
-    console.error("Error closing quincena:", error);
+    console.error("Error al procesar cierre de quincena:", error);
     return NextResponse.json({ error: "Error al procesar el cierre de la quincena" }, { status: 500 });
   }
 }

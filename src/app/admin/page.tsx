@@ -20,6 +20,8 @@ import {
   ReceiptText,
   Search,
   X,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { formatMinutesToHours } from "@/lib/calculations";
 import { generatePayrollPDF } from "@/lib/pdf";
@@ -69,6 +71,7 @@ interface EmployeeMetric {
     authorizedBy: string;
     hoursWorked: number;
     isHoliday: boolean;
+    isClosed?: boolean;
     totalPayment: number;
     createdAt: string;
     locationId?: string | null;
@@ -133,6 +136,76 @@ export default function AdminPage() {
 
   // Modal de Carga Masiva Excel
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState<boolean>(false);
+
+  // Estado y Auditoría de Cierre de Quincena (PayrollPeriod)
+  const [periodStatusQ1, setPeriodStatusQ1] = useState<any | null>(null);
+  const [periodStatusQ2, setPeriodStatusQ2] = useState<any | null>(null);
+  const [isPeriodActionLoading, setIsPeriodActionLoading] = useState<boolean>(false);
+
+  const activePeriodCodeType: "Q1" | "Q2" =
+    selectedPeriod === "Q2" ? "Q2" : selectedPeriod === "Q1" ? "Q1" : now.getDate() > 15 ? "Q2" : "Q1";
+
+  const currentPeriodStatus = activePeriodCodeType === "Q2" ? periodStatusQ2 : periodStatusQ1;
+
+  const fetchPeriodStatuses = async () => {
+    try {
+      const [resQ1, resQ2] = await Promise.all([
+        fetch(`/api/admin/close-period?year=${selectedYear}&month=${selectedMonth}&periodType=Q1`, { cache: "no-store" }),
+        fetch(`/api/admin/close-period?year=${selectedYear}&month=${selectedMonth}&periodType=Q2`, { cache: "no-store" }),
+      ]);
+      if (resQ1.ok) {
+        const q1 = await resQ1.json();
+        setPeriodStatusQ1(q1);
+      }
+      if (resQ2.ok) {
+        const q2 = await resQ2.json();
+        setPeriodStatusQ2(q2);
+      }
+    } catch (err) {
+      console.error("Error al consultar auditoría de quincenas:", err);
+    }
+  };
+
+  const handleToggleClosePeriod = async (targetPeriodType?: "Q1" | "Q2") => {
+    const periodToToggle = targetPeriodType || activePeriodCodeType;
+    const targetStatus = periodToToggle === "Q2" ? periodStatusQ2 : periodStatusQ1;
+    const isClosed = Boolean(targetStatus?.isClosed);
+    const periodName = periodToToggle === "Q1" ? "Quincena 1 (01 al 15)" : "Quincena 2 (16 al Fin)";
+    const monthNameCurrent = MONTHS.find((m) => m.value === selectedMonth)?.label || "Mes";
+    const fullPeriodLabel = `${periodName} de ${monthNameCurrent} ${selectedYear}`;
+
+    const confirmMsg = isClosed
+      ? `¿Estás seguro de REABRIR la ${fullPeriodLabel}?\n\nLos coordinadores y empleados podrán volver a registrar y modificar turnos.`
+      : `⚠️ ACCIÓN CRÍTICA DE GERENCIA:\n\n¿Estás seguro de CERRAR y BLOQUEAR la ${fullPeriodLabel}?\n\n• La quincena pasará a estado: 🔴 CERRADA Y PAGADA.\n• Se bloquearán todas las adiciones, ediciones y eliminaciones de turnos (HTTP 403 Forbidden).\n• Quedará registro de auditoría legal con tu usuario (${session?.user?.email}) y la fecha y hora de cierre.`;
+
+    if (!window.confirm(confirmMsg)) return;
+
+    setIsPeriodActionLoading(true);
+    try {
+      const res = await fetch("/api/admin/close-period", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          year: selectedYear,
+          month: selectedMonth,
+          periodType: periodToToggle,
+          action: isClosed ? "REOPEN" : "CLOSE",
+        }),
+      });
+
+      const resData = await res.json();
+      if (!res.ok) {
+        throw new Error(resData.error || "Error al procesar el cierre de quincena");
+      }
+
+      alert(resData.message || (isClosed ? "Quincena reabierta exitosamente" : "Quincena cerrada y blindada exitosamente"));
+      await Promise.all([fetchPeriodStatuses(), fetchConsolidatedData()]);
+    } catch (err: any) {
+      alert(err.message || "Error al procesar la quincena");
+    } finally {
+      setIsPeriodActionLoading(false);
+    }
+  };
 
   const handleDeleteWorkLog = async (logId: string) => {
     const confirmDelete = window.confirm(
@@ -236,6 +309,7 @@ export default function AdminPage() {
     if (status === "authenticated" && session?.user?.role === "ADMIN") {
       fetchConsolidatedData();
       fetchPendingCount();
+      fetchPeriodStatuses();
     }
   }, [status, session, selectedMonth, selectedYear, selectedLocationId, selectedRole, selectedPeriod]);
 
@@ -335,6 +409,17 @@ export default function AdminPage() {
                 <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-400 text-slate-950">
                   GERENCIA
                 </span>
+                {currentPeriodStatus?.isClosed ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white shadow-xs">
+                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                    🔴 CERRADA Y PAGADA
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white shadow-xs">
+                    <span className="w-2 h-2 rounded-full bg-emerald-200 animate-pulse" />
+                    🟢 EN CURSO (Abierta para edición)
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 {locationLabel} • Registro de Trabajo Suplementario ({monthLabel})
@@ -469,6 +554,139 @@ export default function AdminPage() {
             >
               <Upload className="w-4 h-4" />
               <span>Carga Masiva Excel</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Banner de Auditoría ERP y Bloqueo de Quincena */}
+        <div
+          className={`p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all shadow-xs ${
+            currentPeriodStatus?.isClosed
+              ? "bg-red-500/10 border-red-500/30 text-red-950"
+              : "bg-emerald-500/10 border-emerald-500/20 text-emerald-950"
+          }`}
+        >
+          <div className="flex items-center gap-3.5">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold shrink-0 ${
+                currentPeriodStatus?.isClosed
+                  ? "bg-red-600 text-white shadow-md shadow-red-600/20"
+                  : "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
+              }`}
+            >
+              {currentPeriodStatus?.isClosed ? (
+                <Lock className="w-5 h-5" />
+              ) : (
+                <Unlock className="w-5 h-5" />
+              )}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-extrabold text-sm text-slate-900">
+                  Control de Cierre ERP: {selectedPeriod === "ALL" ? `Mes Completo (${activePeriodCodeType})` : selectedPeriod === "Q1" ? "Quincena 1 (01 al 15)" : "Quincena 2 (16 al Fin)"} ({monthLabel})
+                </span>
+                {currentPeriodStatus?.isClosed ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black bg-red-600 text-white shadow-xs">
+                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                    🔴 CERRADA Y PAGADA
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-600 text-white shadow-xs">
+                    <span className="w-2 h-2 rounded-full bg-emerald-200 animate-pulse" />
+                    🟢 EN CURSO (Abierta para edición)
+                  </span>
+                )}
+                <span className="text-[11px] font-mono px-2 py-0.5 bg-slate-200/80 text-slate-700 rounded font-bold">
+                  {currentPeriodStatus?.periodCode || `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${activePeriodCodeType}`}
+                </span>
+              </div>
+
+              {/* Registro de Auditoría */}
+              <div className="text-xs mt-1">
+                {currentPeriodStatus?.isClosed ? (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-red-950">
+                    <span className="font-semibold">
+                      🔒 Período bloqueado. No se permite crear, editar o eliminar turnos (403 Forbidden).
+                    </span>
+                    <span className="bg-white/80 border border-red-300 px-2 py-0.5 rounded text-[11px] font-bold text-red-800">
+                      👤 Auditor: {currentPeriodStatus.closedByEmail || "Administrador"}
+                    </span>
+                    {currentPeriodStatus.closedAt && (
+                      <span className="bg-white/80 border border-red-300 px-2 py-0.5 rounded text-[11px] font-bold text-red-800">
+                        📅 Fecha: {new Date(currentPeriodStatus.closedAt).toLocaleString("es-CO", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-emerald-900 flex flex-wrap items-center gap-2">
+                    <span>
+                      Los colaboradores y coordinadores pueden registrar y modificar turnos.
+                    </span>
+                    <span className="text-[11px] text-emerald-800/80">
+                      Para congelar la liquidación contable definitiva, presiona &quot;Cerrar Quincena&quot;.
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Botón de Acción de Cierre / Reapertura */}
+          <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+            {selectedPeriod === "ALL" && (
+              <div className="flex items-center gap-1.5 text-xs mr-2">
+                <button
+                  type="button"
+                  onClick={() => handleToggleClosePeriod("Q1")}
+                  disabled={isPeriodActionLoading}
+                  className={`px-2.5 py-1.5 rounded-lg font-bold border transition-all text-[11px] cursor-pointer ${
+                    periodStatusQ1?.isClosed
+                      ? "bg-red-100 text-red-800 border-red-300 hover:bg-red-200"
+                      : "bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200"
+                  }`}
+                  title="Cambiar estado de Quincena 1"
+                >
+                  Q1: {periodStatusQ1?.isClosed ? "🔴 Cerrada" : "🟢 Abierta"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleClosePeriod("Q2")}
+                  disabled={isPeriodActionLoading}
+                  className={`px-2.5 py-1.5 rounded-lg font-bold border transition-all text-[11px] cursor-pointer ${
+                    periodStatusQ2?.isClosed
+                      ? "bg-red-100 text-red-800 border-red-300 hover:bg-red-200"
+                      : "bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200"
+                  }`}
+                  title="Cambiar estado de Quincena 2"
+                >
+                  Q2: {periodStatusQ2?.isClosed ? "🔴 Cerrada" : "🟢 Abierta"}
+                </button>
+              </div>
+            )}
+
+            <button
+              onClick={() => handleToggleClosePeriod()}
+              disabled={isPeriodActionLoading}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer ${
+                currentPeriodStatus?.isClosed
+                  ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                  : "bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-red-600/30"
+              }`}
+            >
+              {currentPeriodStatus?.isClosed ? (
+                <>
+                  <Unlock className="w-4 h-4 text-amber-700" />
+                  <span>{isPeriodActionLoading ? "Procesando..." : `Reabrir Quincena (${activePeriodCodeType})`}</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4 text-white" />
+                  <span>{isPeriodActionLoading ? "Procesando..." : `Cerrar Quincena (${activePeriodCodeType})`}</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -819,22 +1037,34 @@ export default function AdminPage() {
                                               </td>
                                               <td className="py-2 px-3 text-center whitespace-nowrap">
                                                 <div className="flex items-center justify-center gap-1.5">
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => setEditingWorkLog({ log, employee: item.employee })}
-                                                    title="Editar turno (Horario, Sede, Turno)"
-                                                    className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors cursor-pointer border border-blue-200"
-                                                  >
-                                                    <Pencil className="w-3.5 h-3.5" />
-                                                  </button>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => handleDeleteWorkLog(log.id)}
-                                                    title="Eliminar turno"
-                                                    className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors cursor-pointer border border-red-200"
-                                                  >
-                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                  </button>
+                                                  {log.isClosed ? (
+                                                    <span
+                                                      className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-500 rounded-lg text-[10px] font-bold border border-slate-200 cursor-not-allowed"
+                                                      title="Turno bloqueado por cierre contable de quincena"
+                                                    >
+                                                      <Lock className="w-3 h-3 text-slate-400" />
+                                                      Bloqueado
+                                                    </span>
+                                                  ) : (
+                                                    <>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => setEditingWorkLog({ log, employee: item.employee })}
+                                                        title="Editar turno (Horario, Sede, Turno)"
+                                                        className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors cursor-pointer border border-blue-200"
+                                                      >
+                                                        <Pencil className="w-3.5 h-3.5" />
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteWorkLog(log.id)}
+                                                        title="Eliminar turno"
+                                                        className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors cursor-pointer border border-red-200"
+                                                      >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                      </button>
+                                                    </>
+                                                  )}
                                                 </div>
                                               </td>
                                             </tr>
