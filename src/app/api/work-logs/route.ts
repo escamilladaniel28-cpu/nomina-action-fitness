@@ -114,6 +114,7 @@ export async function POST(request: Request) {
       endTime2,
       authorizedBy,
       isHoliday = false,
+      authorizedNovedad = false,
     } = body;
 
     // REGLA DE SEGURIDAD:
@@ -206,6 +207,21 @@ export async function POST(request: Request) {
     // Detección automática de festivo/domingo para Colombia
     const holidayCheck = isColombianHolidayOrSunday(date);
     const resolvedIsHoliday = holidayCheck.isHoliday;
+    const isWeekendOrHoliday = holidayCheck.isSaturday || holidayCheck.isSunday || holidayCheck.isHoliday;
+    const isCoach = employee.role === "COACH" || employee.role === "COACH_PRO";
+
+    // VALIDACIÓN OPERATIVA ACTION FITNESS: HORARIO ÚNICO DE FIN DE SEMANA PARA COACHES
+    // Los sábados, domingos y festivos no hay servicio de coach en la tarde (entrenamiento libre).
+    // El único turno permitido es AM (07:00 a 13:00), a menos que se autorice expresamente por novedad.
+    if (isCoach && isWeekendOrHoliday && shiftType === "PM" && !authorizedNovedad) {
+      return NextResponse.json(
+        {
+          error:
+            "Regla operativa Action Fitness: Los sábados, domingos y festivos no hay servicio de coach en la tarde (gimnasio libre). El turno permitido es AM (07:00 a 13:00). Para registrar turno PM debe autorizarse como novedad por evento especial.",
+        },
+        { status: 400 }
+      );
+    }
 
     const isDescanso = shiftType === "DESCANSO";
     const defaults = getShiftScheduleForDate(shiftType as ShiftTypeValue, date);
@@ -314,6 +330,11 @@ export async function POST(request: Request) {
     let finalAuthorizedBy = authorizedBy ? String(authorizedBy).trim() : "Gerencia / Coordinación Action Fitness";
     if (session.user.role === "EMPLOYEE") {
       finalAuthorizedBy = "Gerencia / Coordinación Action Fitness";
+    }
+    if (authorizedNovedad && isWeekendOrHoliday && shiftType === "PM") {
+      if (!finalAuthorizedBy.includes("Novedad")) {
+        finalAuthorizedBy = `${finalAuthorizedBy} [Novedad FDS Autorizada]`;
+      }
     }
 
     const workLog = await prisma.workLog.create({

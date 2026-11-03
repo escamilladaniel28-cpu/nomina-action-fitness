@@ -41,6 +41,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   const initialDate = new Date().toISOString().split("T")[0];
   const [date, setDate] = useState<string>(initialDate);
   const [shiftType, setShiftType] = useState<ShiftTypeValue>("AM");
+  const [authorizeNovedad, setAuthorizeNovedad] = useState<boolean>(false);
 
   // Cargar Sedes disponibles
   useEffect(() => {
@@ -150,7 +151,23 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
   const isPartido = shiftType === "PARTIDO";
   const isDescanso = shiftType === "DESCANSO";
   const isCoach = selectedEmployee?.role === "COACH" || selectedEmployee?.role === "COACH_PRO";
-  const showCoachWeekendWarning = isCoach && isWeekendOrHoliday && isPartido;
+
+  // Horario Único de Fin de Semana (Coaches):
+  // Si es COACH o COACH_PRO y la fecha es fin de semana o festivo, el turno permitido por defecto es AM (07:00 a 13:00)
+  // A menos que se active "Autorizar Novedad" para eventos especiales en la tarde (PM).
+  useEffect(() => {
+    if (isCoach && isWeekendOrHoliday) {
+      if (!authorizeNovedad && (shiftType === "PM" || shiftType === "PARTIDO" || shiftType === "INTERMEDIO")) {
+        handleShiftChange("AM");
+      }
+    }
+  }, [isCoach, isWeekendOrHoliday, authorizeNovedad, shiftType]);
+
+  useEffect(() => {
+    if (!isWeekendOrHoliday) {
+      setAuthorizeNovedad(false);
+    }
+  }, [isWeekendOrHoliday]);
 
   // Cálculo en tiempo real con tiempos exactos y salario real del empleado
   const preview = useMemo(() => {
@@ -208,6 +225,15 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
       }
     }
 
+    // Validación Horario Único de Fin de Semana para Coaches
+    if (isCoach && isWeekendOrHoliday && shiftType === "PM" && !authorizeNovedad) {
+      setFeedback({
+        type: "error",
+        message: "Los fines de semana y festivos no hay servicio de coach en la tarde. Marca la casilla 'Autorizar Novedad' si se trata de un evento especial.",
+      });
+      return;
+    }
+
     if (preview && preview.overtimeHours > PAYROLL_CONSTANTS.MAX_DAILY_OVERTIME_HOURS) {
       setFeedback({
         type: "error",
@@ -236,6 +262,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
           startTime2: isPartido ? startTime2 : null,
           endTime2: isPartido ? endTime2 : null,
           authorizedBy: authorizedBy.trim(),
+          authorizedNovedad: authorizeNovedad,
           isHoliday,
         }),
       });
@@ -372,35 +399,75 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               <option value="AM">
                 AM ({isWeekendOrHoliday ? "07:00 a 13:00 - 6 horas" : "05:00 a 13:00 - 8 horas"})
               </option>
-              <option value="PM">
-                PM ({isWeekendOrHoliday ? "07:00 a 13:00 - 6 horas" : "13:00 a 21:00 - 8 horas"})
-              </option>
-              <option value="INTERMEDIO">INTERMEDIO (10:00 a 18:00 - 8 horas)</option>
-              <option value="PARTIDO">PARTIDO - Coaches (7h 25m)</option>
+              {(!isCoach || !isWeekendOrHoliday || authorizeNovedad) ? (
+                <option value="PM">
+                  PM ({isWeekendOrHoliday ? "13:00 a 21:00 - Novedad / Evento Especial" : "13:00 a 21:00 - 8 horas"})
+                </option>
+              ) : (
+                <option value="PM" disabled className="text-slate-400 bg-slate-100">
+                  PM (Bloqueado FDS - Requiere Autorizar Novedad)
+                </option>
+              )}
+              {(!isCoach || !isWeekendOrHoliday) && (
+                <option value="INTERMEDIO">INTERMEDIO (10:00 a 18:00 - 8 horas)</option>
+              )}
+              {(!isCoach || !isWeekendOrHoliday) && (
+                <option value="PARTIDO">PARTIDO - Coaches (7h 25m)</option>
+              )}
               <option value="DESCANSO">DESCANSO (Día libre / No laborado - 0h)</option>
             </select>
           </div>
         </div>
 
-        {/* Alerta / Sugerencia para Coaches en Fines de Semana o Festivos con Turno Partido */}
-        {showCoachWeekendWarning && (
-          <div className="p-3.5 rounded-xl border border-amber-300 bg-amber-50/95 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in">
+        {/* Casilla de Autorizar Novedad (Excepción por Evento Especial en Fines de Semana / Festivos) */}
+        {isCoach && isWeekendOrHoliday && (
+          <div
+            className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+              authorizeNovedad
+                ? "bg-amber-50/95 border-amber-300 text-amber-950 shadow-xs"
+                : "bg-slate-50 border-slate-200 text-slate-700"
+            }`}
+          >
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <div className="text-xs text-amber-950">
-                <p className="font-bold">Turno No Laborable para Coach</p>
-                <p className="text-[11px] text-amber-800 mt-0.5">
-                  Los Coaches de Turno Partido no laboran fines de semana ni festivos. Te sugerimos registrar este día como <strong>DESCANSO</strong>.
+              <Sparkles
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  authorizeNovedad ? "text-amber-600" : "text-slate-400"
+                }`}
+              />
+              <div className="text-xs">
+                <p className="font-bold flex items-center gap-1.5">
+                  Horario de Fin de Semana: Turno AM (07:00 a 13:00)
+                  {authorizeNovedad && (
+                    <span className="px-2 py-0.2 bg-amber-200 text-amber-900 rounded-full text-[10px] font-black uppercase">
+                      Novedad Autorizada
+                    </span>
+                  )}
+                </p>
+                <p className="text-[11px] opacity-80 mt-0.5 leading-relaxed">
+                  En fines de semana y festivos el gimnasio abre en la tarde para entrenamiento libre (sin coach). Marca esta casilla si este coach debe laborar en la tarde por un evento especial.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => handleShiftChange("DESCANSO")}
-              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shrink-0 transition-all shadow-xs cursor-pointer"
-            >
-              Cambiar a DESCANSO
-            </button>
+
+            <label className="flex items-center gap-2 cursor-pointer shrink-0 bg-white px-3 py-2 rounded-lg border border-slate-300 hover:border-amber-400 shadow-xs transition-colors">
+              <input
+                type="checkbox"
+                checked={authorizeNovedad}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setAuthorizeNovedad(checked);
+                  if (checked) {
+                    handleShiftChange("PM");
+                  } else if (shiftType === "PM") {
+                    handleShiftChange("AM");
+                  }
+                }}
+                className="w-4 h-4 text-amber-600 border-slate-300 rounded focus:ring-amber-500 cursor-pointer"
+              />
+              <span className="text-xs font-black text-slate-800 select-none">
+                Autorizar Novedad (Turno PM)
+              </span>
+            </label>
           </div>
         )}
 
@@ -692,11 +759,18 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
             loading ||
             !selectedEmployee ||
             (isPartido && !partidoValidation.allowed) ||
+            (isCoach && isWeekendOrHoliday && shiftType === "PM" && !authorizeNovedad) ||
             (preview ? preview.overtimeHours > PAYROLL_CONSTANTS.MAX_DAILY_OVERTIME_HOURS : false)
           }
           className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-sm rounded-xl transition-all shadow-md shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
         >
-          {loading ? "Guardando..." : isPartido && !partidoValidation.allowed ? "Turno no permitido en fin de semana" : "Guardar Registro de Turno"}
+          {loading
+            ? "Guardando..."
+            : isPartido && !partidoValidation.allowed
+            ? "Turno no permitido en fin de semana"
+            : isCoach && isWeekendOrHoliday && shiftType === "PM" && !authorizeNovedad
+            ? "Turno PM no permitido (Requiere Autorizar Novedad)"
+            : "Guardar Registro de Turno"}
         </button>
       </form>
     </div>

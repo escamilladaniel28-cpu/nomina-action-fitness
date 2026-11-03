@@ -281,7 +281,8 @@ export function isPartidoAllowedOnDate(dateInput: string | Date): {
  *   - Turno INTERMEDIO: 10:00 a 18:00 (8 horas).
  *   - Turno PARTIDO: 05:20 a 09:35 y 17:10 a 20:20 (7h 25m).
  * - En fines de semana (sábados, domingos) y festivos oficiales:
- *   - Turnos AM y PM: 07:00 a 13:00 (6 horas).
+ *   - Turno AM: 07:00 a 13:00 (6 horas - horario único de servicio de coach).
+ *   - Turno PM: 13:00 a 21:00 (8 horas - exclusivamente bajo excepción de novedad / evento especial).
  */
 export function getShiftScheduleForDate(
   shiftType: ShiftTypeValue,
@@ -295,7 +296,7 @@ export function getShiftScheduleForDate(
   const isWeekendOrHoliday = check.isSaturday || check.isSunday || check.isHoliday;
 
   if (isWeekendOrHoliday) {
-    if (shiftType === "AM" || shiftType === "PM") {
+    if (shiftType === "AM") {
       return {
         ...base,
         startTime1: "07:00",
@@ -304,6 +305,17 @@ export function getShiftScheduleForDate(
         totalHours: 6.0,
         formattedDuration: "6 horas",
         label: `${shiftType} (07:00 a 13:00 - 6 horas [Fin de semana / Festivo])`,
+      };
+    }
+    if (shiftType === "PM") {
+      return {
+        ...base,
+        startTime1: "13:00",
+        endTime1: "21:00",
+        totalMinutes: 480,
+        totalHours: 8.0,
+        formattedDuration: "8 horas",
+        label: `PM (13:00 a 21:00 - 8 horas [Novedad / Evento Especial en FDS])`,
       };
     }
   }

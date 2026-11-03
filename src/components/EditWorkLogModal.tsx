@@ -67,6 +67,7 @@ export default function EditWorkLogModal({
   const [startTime2, setStartTime2] = useState<string>("17:10");
   const [endTime2, setEndTime2] = useState<string>("20:20");
   const [locationId, setLocationId] = useState<string>("");
+  const [authorizeNovedad, setAuthorizeNovedad] = useState<boolean>(workLog?.shiftType === "PM");
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +79,7 @@ export default function EditWorkLogModal({
       setStartTime2(workLog.startTime2 || "17:10");
       setEndTime2(workLog.endTime2 || "20:20");
       setLocationId(workLog.locationId || (locations[0]?.id ?? ""));
+      setAuthorizeNovedad(workLog.shiftType === "PM");
       setError(null);
     }
   }, [workLog, locations]);
@@ -97,10 +99,13 @@ export default function EditWorkLogModal({
   const isPartido = shiftType === "PARTIDO";
   const isDescanso = shiftType === "DESCANSO";
 
-  const isHoliday = useMemo(() => {
-    if (!workLog) return false;
-    return isColombianHolidayOrSunday(workLog.date).isHoliday;
+  const holidayCheck = useMemo(() => {
+    if (!workLog) return { isHoliday: false, isSaturday: false, isSunday: false };
+    return isColombianHolidayOrSunday(workLog.date);
   }, [workLog]);
+  const isHoliday = holidayCheck.isHoliday;
+  const isWeekendOrHoliday = holidayCheck.isSaturday || holidayCheck.isSunday || holidayCheck.isHoliday;
+  const isCoach = workLog?.employee?.role === "COACH" || workLog?.employee?.role === "COACH_PRO";
 
   const preview = useMemo(() => {
     if (!workLog) return null;
@@ -236,12 +241,52 @@ export default function EditWorkLogModal({
               required
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs cursor-pointer"
             >
-              <option value="AM">AM (Mañana)</option>
-              <option value="PM">PM (Tarde / Noche)</option>
-              <option value="INTERMEDIO">INTERMEDIO</option>
-              <option value="PARTIDO">PARTIDO (Doble Bloque)</option>
+              <option value="AM">
+                AM ({isWeekendOrHoliday ? "07:00 a 13:00 - Fin de Semana" : "05:00 a 13:00"})
+              </option>
+              {(!isCoach || !isWeekendOrHoliday || authorizeNovedad) ? (
+                <option value="PM">
+                  PM ({isWeekendOrHoliday ? "13:00 a 21:00 - Novedad FDS" : "13:00 a 21:00"})
+                </option>
+              ) : (
+                <option value="PM" disabled className="text-slate-400 bg-slate-100">
+                  PM (Bloqueado FDS - Requiere Autorizar Novedad)
+                </option>
+              )}
+              {(!isCoach || !isWeekendOrHoliday) && (
+                <option value="INTERMEDIO">INTERMEDIO (10:00 a 18:00)</option>
+              )}
+              {(!isCoach || !isWeekendOrHoliday) && (
+                <option value="PARTIDO">PARTIDO (Doble Bloque)</option>
+              )}
               <option value="DESCANSO">DESCANSO (Día Libre)</option>
             </select>
+
+            {isCoach && isWeekendOrHoliday && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <p className="font-bold text-amber-950">Horario FDS: Solo AM (07:00 - 13:00)</p>
+                  <p className="text-[10px] text-amber-800">Marca para habilitar PM por evento especial.</p>
+                </div>
+                <label className="flex items-center gap-1.5 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={authorizeNovedad}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setAuthorizeNovedad(checked);
+                      if (checked) {
+                        handleShiftTypeChange("PM");
+                      } else if (shiftType === "PM") {
+                        handleShiftTypeChange("AM");
+                      }
+                    }}
+                    className="w-4 h-4 text-amber-600 rounded cursor-pointer"
+                  />
+                  <span className="text-xs font-bold text-slate-800">Autorizar Novedad</span>
+                </label>
+              </div>
+            )}
           </div>
 
           {/* Horario Bloque 1 */}
