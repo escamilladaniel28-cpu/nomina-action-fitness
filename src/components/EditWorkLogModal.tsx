@@ -20,6 +20,7 @@ import {
   isColombianHolidayOrSunday,
 } from "@/lib/constants";
 import { calculateShiftWithTimes, formatMinutesToHours } from "@/lib/calculations";
+import { useToast } from "@/components/ToastProvider";
 
 interface LocationItem {
   id: string;
@@ -61,6 +62,7 @@ export default function EditWorkLogModal({
   workLog,
   locations,
 }: EditWorkLogModalProps) {
+  const toast = useToast();
   const [shiftType, setShiftType] = useState<ShiftTypeValue>("AM");
   const [startTime1, setStartTime1] = useState<string>("05:00");
   const [endTime1, setEndTime1] = useState<string>("13:00");
@@ -152,13 +154,18 @@ export default function EditWorkLogModal({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Error al actualizar el turno");
+        throw new Error(data.error || "Ocurrió un error al actualizar el turno, intenta de nuevo");
       }
 
+      toast.success("¡Turno actualizado exitosamente!");
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err?.message || "Ocurrió un error al actualizar el turno");
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

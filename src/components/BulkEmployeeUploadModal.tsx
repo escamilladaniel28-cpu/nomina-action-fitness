@@ -12,6 +12,7 @@ import {
   FileText,
   Users,
 } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 
 interface BulkEmployeeUploadModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export default function BulkEmployeeUploadModal({
   onClose,
   onSuccess,
 }: BulkEmployeeUploadModalProps) {
+  const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,9 +77,10 @@ export default function BulkEmployeeUploadModal({
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Error al procesar el archivo Excel");
+        throw new Error(data.error || "Ocurrió un error al procesar el archivo Excel, intenta de nuevo");
       }
 
+      toast.success("¡Carga masiva completada exitosamente!");
       setResult({
         count: data.count,
         message: data.message,
@@ -87,7 +90,11 @@ export default function BulkEmployeeUploadModal({
 
       onSuccess();
     } catch (err: any) {
-      setError(err?.message || "Ocurrió un error inesperado al subir el archivo");
+      const msg = err?.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error al procesar el archivo, intenta de nuevo";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

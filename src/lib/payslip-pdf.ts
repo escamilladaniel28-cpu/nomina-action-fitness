@@ -216,7 +216,7 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
   if (data.earnings.disabilityPay > 0) {
     earningsItems.push([
       "Incapacidades",
-      "Suma a IBC",
+      "Base Salud/Pensión",
       `$${data.earnings.disabilityPay.toLocaleString("es-CO")}`,
     ]);
   }
@@ -259,7 +259,7 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
         { content: "DEVENGADOS", colSpan: 3, styles: { halign: "center", fillColor: [16, 185, 129] } },
         {
           content: data.deductions.ibcBase
-            ? `DEDUCCIONES (Base IBC: $${data.deductions.ibcBase.toLocaleString("es-CO")})`
+            ? `DEDUCCIONES (Base Salud y Pensión: $${data.deductions.ibcBase.toLocaleString("es-CO")})`
             : "DEDUCCIONES",
           colSpan: 3,
           styles: { halign: "center", fillColor: [239, 68, 68] },

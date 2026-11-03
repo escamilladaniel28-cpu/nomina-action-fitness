@@ -113,7 +113,7 @@ export default function Home() {
                 className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 transition-all cursor-pointer"
               >
                 <UserPlus className="w-4 h-4 text-slate-950" />
-                <span>Nuevo Empleado</span>
+                <span>Nuevo Colaborador</span>
               </button>
             )}
           </div>
@@ -124,7 +124,7 @@ export default function Home() {
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                {isAdmin ? "Empleados Activos" : "Mi Cargo / Rol"}
+                {isAdmin ? "Colaboradores Activos" : "Mi Cargo / Rol"}
               </p>
               <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
                 {isAdmin ? employees.length : myEmployeeProfile?.role || "COLABORADOR"}

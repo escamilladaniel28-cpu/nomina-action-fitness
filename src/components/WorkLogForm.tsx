@@ -12,6 +12,7 @@ import {
   PAYROLL_CONSTANTS,
 } from "@/lib/constants";
 import { calculateShiftWithTimes } from "@/lib/calculations";
+import { useToast } from "@/components/ToastProvider";
 import {
   Clock,
   Calendar,
@@ -34,6 +35,7 @@ interface WorkLogFormProps {
 }
 
 export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProps) {
+  const toast = useToast();
   const [employeeId, setEmployeeId] = useState<string>("");
   const [baseSalary, setBaseSalary] = useState<number>(0);
   const [locations, setLocations] = useState<Array<{ id: string; name: string; costCenterCode: string }>>([]);
@@ -269,16 +271,21 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Error al registrar el turno");
+        throw new Error(data.error || "Ocurrió un error al registrar el turno, intenta de nuevo");
       }
 
+      toast.success("¡Turno registrado exitosamente!");
       setFeedback({
         type: "success",
         message: `¡Turno ${shiftType} registrado! Duración: ${data.calculation.formattedDuration} | Total: $${data.workLog.totalPayment.toLocaleString("es-CO")} COP`,
       });
       onLogCreated();
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message });
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setFeedback({ type: "error", message: msg });
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -324,7 +331,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
             <User className="w-3.5 h-3.5 text-slate-400" />
-            Empleado *
+            Colaborador *
           </label>
           <select
             id="employee-select"

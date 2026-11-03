@@ -35,6 +35,7 @@ import EditEmployeeModal from "@/components/EditEmployeeModal";
 import EditWorkLogModal from "@/components/EditWorkLogModal";
 import EmployeeProfile360Modal from "@/components/EmployeeProfile360Modal";
 import ExecutiveAnalyticsDashboard from "@/components/ExecutiveAnalyticsDashboard";
+import { useToast } from "@/components/ToastProvider";
 import { UserCheck, Upload, MapPin, Pencil, Trash2, Eye } from "lucide-react";
 
 interface EmployeeMetric {
@@ -104,6 +105,7 @@ const YEARS = [2025, 2026, 2027];
 
 export default function AdminPage() {
   const router = useRouter();
+  const toast = useToast();
   const { data: session, status } = useSession({
     required: true,
     onUnauthenticated() {
@@ -264,11 +266,15 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Error al eliminar el turno");
+        throw new Error(data.error || "Ocurrió un error al eliminar el turno, intenta de nuevo");
       }
+      toast.success("¡Turno eliminado exitosamente!");
       fetchConsolidatedData();
     } catch (err: any) {
-      alert(err.message || "Error al eliminar el turno");
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      toast.error(msg);
     }
   };
 
@@ -404,9 +410,10 @@ export default function AdminPage() {
 
   const handleDownloadPDF = () => {
     if (flattenedWorkLogs.length === 0) {
-      alert("No hay turnos registrados en este mes para generar el PDF.");
+      toast.error("No hay turnos registrados en este mes para generar el PDF.");
       return;
     }
+    toast.success("Descargando desprendible...");
     generatePayrollPDF(flattenedWorkLogs as any, monthLabel, locationLabel);
   };
 
@@ -688,7 +695,7 @@ export default function AdminPage() {
                       🔒 Período bloqueado. No se permite crear, editar o eliminar turnos (403 Forbidden).
                     </span>
                     <span className="bg-white/80 border border-amber-300 px-2 py-0.5 rounded text-[11px] font-bold text-amber-800">
-                      👤 Auditor: {currentPeriodStatus.closedByEmail || "Administrador"}
+                      👤 Auditor: {currentPeriodStatus.closedByEmail || "Gerente"}
                     </span>
                     {currentPeriodStatus.closedAt && (
                       <span className="bg-white/80 border border-amber-300 px-2 py-0.5 rounded text-[11px] font-bold text-amber-800">
@@ -881,7 +888,7 @@ export default function AdminPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-                  Consolidado por Empleado ({monthLabel})
+                  Consolidado por Colaborador ({monthLabel})
                 </h2>
                 {searchQuery && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
@@ -924,7 +931,7 @@ export default function AdminPage() {
               <table className="w-full text-left text-xs text-slate-600">
                 <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[11px] font-bold border-b border-slate-700">
                   <tr>
-                    <th className="py-3.5 px-4">Empleado</th>
+                    <th className="py-3.5 px-4">Colaborador</th>
                     <th className="py-3.5 px-3">Cédula</th>
                     <th className="py-3.5 px-3">Rol</th>
                     <th className="py-3.5 px-3 text-right">Salario Base</th>
@@ -1185,7 +1192,7 @@ export default function AdminPage() {
                                       <tfoot className="bg-slate-100 font-bold text-slate-900">
                                         <tr>
                                           <td colSpan={3} className="py-2.5 px-3 text-right uppercase text-[10px]">
-                                            Subtotal Empleado:
+                                            Subtotal Colaborador:
                                           </td>
                                           <td className="py-2.5 px-3 text-right font-black">
                                             {item.metrics.totalHoursWorked} hrs

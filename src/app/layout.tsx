@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SessionProviderWrapper from "@/components/SessionProviderWrapper";
+import { ToastProvider } from "@/components/ToastProvider";
 import Navbar from "@/components/Navbar";
 import "./globals.css";
 
@@ -17,10 +18,12 @@ export default function RootLayout({
     <html lang="es" className="bg-slate-50">
       <body className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
         <SessionProviderWrapper>
-          <Navbar />
-          <div className="bg-slate-50 min-h-[calc(100vh-4rem)]">
-            {children}
-          </div>
+          <ToastProvider>
+            <Navbar />
+            <div className="bg-slate-50 min-h-[calc(100vh-4rem)]">
+              {children}
+            </div>
+          </ToastProvider>
         </SessionProviderWrapper>
       </body>
     </html>

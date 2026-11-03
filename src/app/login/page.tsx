@@ -88,7 +88,7 @@ function LoginForm() {
         window.location.href = "/admin";
       }
     } catch (err: any) {
-      setPinError(err?.message || "Error al autenticar como Administrador");
+      setPinError(err?.message || "Ocurrió un error al autenticar como Gerente, intenta de nuevo");
       setIsVerifyingPin(false);
     }
   };

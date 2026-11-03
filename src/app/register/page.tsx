@@ -87,7 +87,7 @@ export default function RegisterPage() {
             </p>
           </div>
           <p className="text-xs text-slate-400 max-w-sm mx-auto">
-            Crea tu cuenta de empleado para acceder al registro de turnos y desprendibles de nómina.
+            Crea tu cuenta de colaborador para acceder al registro de turnos y desprendibles de nómina.
           </p>
         </div>
 

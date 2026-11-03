@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { calculateTransportAllowance } from "@/lib/calculations";
 import PaySlipModal from "./PaySlipModal";
+import { useToast } from "@/components/ToastProvider";
 
 interface Employee {
   id: string;
@@ -72,6 +73,7 @@ export default function QuincenalPayrollView({
   initialMonth,
   initialYear,
 }: QuincenalPayrollViewProps) {
+  const toast = useToast();
   const [selectedPeriod, setSelectedPeriod] = useState<"QUINCENA_1" | "QUINCENA_2">("QUINCENA_1");
   const [selectedMonth, setSelectedMonth] = useState<number>(initialMonth);
   const [selectedYear, setSelectedYear] = useState<number>(initialYear);
@@ -201,17 +203,22 @@ export default function QuincenalPayrollView({
 
       const resData = await res.json();
       if (!res.ok) {
-        throw new Error(resData.error || "Error al cambiar estado de la quincena");
+        throw new Error(resData.error || "Ocurrió un error al cambiar el estado de la quincena, intenta de nuevo");
       }
 
       setIsClosed(action === "CLOSE");
+      toast.success(action === "CLOSE" ? "¡Quincena cerrada exitosamente!" : "¡Quincena reabierta exitosamente!");
       setNotification({
         type: "success",
         message: resData.message || `Estado de la quincena actualizado correctamente.`,
       });
       fetchQuincenaData();
     } catch (err: any) {
-      setNotification({ type: "error", message: err.message });
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setNotification({ type: "error", message: msg });
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -239,16 +246,21 @@ export default function QuincenalPayrollView({
 
       const resData = await res.json();
       if (!res.ok) {
-        throw new Error(resData.error || "Error al marcar la quincena como pagada");
+        throw new Error(resData.error || "Ocurrió un error al marcar la quincena como pagada, intenta de nuevo");
       }
 
+      toast.success("¡Quincena marcada como pagada e inmutable!");
       setNotification({
         type: "success",
         message: resData.message || "Quincena marcada como PAGADA e inmutable.",
       });
       fetchQuincenaData();
     } catch (err: any) {
-      setNotification({ type: "error", message: err.message });
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setNotification({ type: "error", message: msg });
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -653,7 +665,7 @@ export default function QuincenalPayrollView({
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[11px] font-bold border-b border-slate-700">
                 <tr>
-                  <th className="py-3.5 px-4">Empleado / Cargo</th>
+                  <th className="py-3.5 px-4">Colaborador / Cargo</th>
                   <th className="py-3.5 px-3">Cédula</th>
                   <th className="py-3.5 px-3 text-right">Básico Quincena</th>
                   <th className="py-3.5 px-3 text-right">Turnos / Extras</th>
@@ -743,7 +755,7 @@ export default function QuincenalPayrollView({
               <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
                 <tr>
                   <td colSpan={2} className="py-3.5 px-4 text-slate-900 uppercase text-[11px]">
-                    TOTALES EMPRESA ({payrollRows.length} EMPLEADOS):
+                    TOTALES EMPRESA ({payrollRows.length} COLABORADORES):
                   </td>
                   <td className="py-3.5 px-3 text-right font-mono">
                     ${payrollRows.reduce((a, b) => a + b.basicQuincenal, 0).toLocaleString("es-CO")}

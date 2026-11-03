@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { SMMLV_2026, getBaseSalaryByRole } from "@/lib/constants";
+import { useToast } from "@/components/ToastProvider";
 
 interface PendingUser {
   id: string;
@@ -39,6 +40,7 @@ interface PendingRequestsViewProps {
 export default function PendingRequestsView({
   onApprovalSuccess,
 }: PendingRequestsViewProps) {
+  const toast = useToast();
   const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,12 +88,13 @@ export default function PendingRequestsView({
 
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.error || "Error al aprobar colaborador");
+        throw new Error(json.error || "Ocurrió un error al aprobar colaborador, intenta de nuevo");
       }
 
+      toast.success("¡Colaborador aprobado!");
       setFeedback({
         type: "success",
-        message: json.message || `¡Empleado ${user.employee?.name} aprobado exitosamente!`,
+        message: json.message || `¡Colaborador ${user.employee?.name} aprobado exitosamente!`,
       });
 
       setSelectedUserForApproval(null);
@@ -100,7 +103,10 @@ export default function PendingRequestsView({
         onApprovalSuccess();
       }
     } catch (err: any) {
-      alert(err?.message || "Ocurrió un error al procesar la aprobación");
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      toast.error(msg);
     } finally {
       setApprovingUserId(null);
     }
@@ -116,7 +122,7 @@ export default function PendingRequestsView({
               Solicitudes Pendientes de Registro
             </h2>
             <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-              {pendingUsers.length} PENDIENTES
+              {pendingUsers.length} Pendientes de Aprobación
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -251,7 +257,7 @@ export default function PendingRequestsView({
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span className="px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-amber-50 text-amber-800 border border-amber-300">
-                          PENDIENTE
+                          Pendiente de Aprobación
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">

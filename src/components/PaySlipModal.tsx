@@ -18,6 +18,7 @@ import {
   CalendarCheck,
 } from "lucide-react";
 import { generateActionFitnessPaySlipPDF, PaySlipData } from "@/lib/payslip-pdf";
+import { useToast } from "@/components/ToastProvider";
 import {
   splitDayAndNightMinutes,
   calculateShiftWithTimes,
@@ -89,6 +90,7 @@ export default function PaySlipModal({
   selectedMonth,
   selectedYear,
 }: PaySlipModalProps) {
+  const toast = useToast();
   const [periodType, setPeriodType] = useState<"QUINCENA_1" | "QUINCENA_2" | "MES_COMPLETO">(
     "QUINCENA_1"
   );
@@ -439,6 +441,7 @@ export default function PaySlipModal({
       netPay,
     };
 
+    toast.success("Descargando desprendible...");
     generateActionFitnessPaySlipPDF(paySlipPayload);
   };
 
@@ -538,7 +541,7 @@ export default function PaySlipModal({
                   <div className="flex items-center justify-between">
                     <label className="font-bold text-slate-800">Sueldo Básico del Período</label>
                     <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
-                      Base IBC
+                      Base de Salud y Pensión
                     </span>
                   </div>
                   <div className="relative">
@@ -572,7 +575,7 @@ export default function PaySlipModal({
                       </p>
                     </div>
                     <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
-                      Base IBC
+                      Base de Salud y Pensión
                     </span>
                   </div>
 
@@ -649,7 +652,7 @@ export default function PaySlipModal({
                   </div>
 
                   <p className="text-[10px] text-slate-500">
-                    Fórmula legal: {nightHoursNum} hrs x (${(employee.baseSalary / 210).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr) x 35% = <strong className="text-slate-900">${nightSurchargeNum.toLocaleString("es-CO")} COP</strong> (Suma a Total Devengado e IBC)
+                    Fórmula legal: {nightHoursNum} hrs x (${(employee.baseSalary / 210).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr) x 35% = <strong className="text-slate-900">${nightSurchargeNum.toLocaleString("es-CO")} COP</strong> (Suma a Total Devengado y Base de Salud y Pensión)
                   </p>
                 </div>
 
@@ -666,7 +669,7 @@ export default function PaySlipModal({
                       </p>
                     </div>
                     <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
-                      Base IBC
+                      Base de Salud y Pensión
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -727,7 +730,7 @@ export default function PaySlipModal({
                       Auxilio de Transporte (Prorrateado)
                     </label>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">
-                      Excluido de IBC
+                      Excluido de Salud y Pensión
                     </span>
                   </div>
 
@@ -796,7 +799,7 @@ export default function PaySlipModal({
                       Auxilio de Movilidad
                     </label>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">
-                      Excluido de IBC
+                      Excluido de Salud y Pensión
                     </span>
                   </div>
                   <div className="relative">
@@ -824,7 +827,7 @@ export default function PaySlipModal({
                       Auxilio de Monta (Manual)
                     </label>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">
-                      Excluido de IBC
+                      Excluido de Salud y Pensión
                     </span>
                   </div>
                   <div className="relative">
@@ -840,7 +843,7 @@ export default function PaySlipModal({
                     />
                   </div>
                   <p className="text-[10px] text-slate-400">
-                    Suma al total devengado, pero no genera deducciones ni afecta IBC.
+                    Suma al total devengado, pero no genera deducciones ni afecta la Base de Salud y Pensión.
                   </p>
                 </div>
 
@@ -854,7 +857,7 @@ export default function PaySlipModal({
                       Completar Turno (Constancia y Ajuste)
                     </label>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">
-                      Excluido de IBC
+                      Excluido de Salud y Pensión
                     </span>
                   </div>
 
@@ -914,7 +917,7 @@ export default function PaySlipModal({
                       Incapacidades (Manual)
                     </label>
                     <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
-                      Suma a Base IBC
+                      Suma a Base de Salud y Pensión
                     </span>
                   </div>
                   <div className="relative">
@@ -959,7 +962,7 @@ export default function PaySlipModal({
                   {/* Banner de Base IBC */}
                   <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 space-y-1">
                     <div className="flex items-center justify-between font-bold text-xs">
-                      <span>BASE COTIZACIÓN (IBC):</span>
+                      <span>BASE DE SALUD Y PENSIÓN:</span>
                       <span className="font-mono text-sm text-amber-950 font-black">
                         ${ibcBase.toLocaleString("es-CO")} COP
                       </span>
@@ -976,7 +979,7 @@ export default function PaySlipModal({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                     <div>
                       <p className="font-semibold text-slate-800">Aporte Salud (EPS)</p>
-                      <p className="text-[11px] text-slate-400">4.0% sobre base IBC</p>
+                      <p className="text-[11px] text-slate-400">4.0% sobre Base de Salud y Pensión</p>
                     </div>
                     <span className="font-bold text-red-600 text-sm font-mono">
                       ${healthContribution.toLocaleString("es-CO")}
@@ -987,7 +990,7 @@ export default function PaySlipModal({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                     <div>
                       <p className="font-semibold text-slate-800">Aporte Pensión (AFP)</p>
-                      <p className="text-[11px] text-slate-400">4.0% sobre base IBC</p>
+                      <p className="text-[11px] text-slate-400">4.0% sobre Base de Salud y Pensión</p>
                     </div>
                     <span className="font-bold text-red-600 text-sm font-mono">
                       ${pensionContribution.toLocaleString("es-CO")}

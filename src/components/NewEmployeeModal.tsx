@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { UserPlus, X, Users, CreditCard } from "lucide-react";
 import { RoleValue } from "@/lib/constants";
+import { useToast } from "@/components/ToastProvider";
 
 interface NewEmployeeModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export default function NewEmployeeModal({
   onClose,
   onEmployeeCreated,
 }: NewEmployeeModalProps) {
+  const toast = useToast();
   const [name, setName] = useState("");
   const [documentNumber, setDocumentNumber] = useState("");
   const [role, setRole] = useState<RoleValue>("COACH");
@@ -55,15 +57,20 @@ export default function NewEmployeeModal({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Error al crear empleado");
+        throw new Error(data.error || "Ocurrió un error al crear el colaborador, intenta de nuevo");
       }
 
+      toast.success("¡Colaborador creado exitosamente!");
       setName("");
       setDocumentNumber("");
       onEmployeeCreated();
       onClose();
     } catch (err: any) {
-      setError(err.message);
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -75,7 +82,7 @@ export default function NewEmployeeModal({
         <div className="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-amber-400" />
-            <h3 className="font-bold text-sm">Registrar Nuevo Empleado</h3>
+            <h3 className="font-bold text-sm">Registrar Nuevo Colaborador</h3>
           </div>
           <button
             onClick={onClose}
@@ -123,7 +130,7 @@ export default function NewEmployeeModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Rol del Empleado *
+              Rol del Colaborador *
             </label>
             <select
               value={role}
@@ -165,7 +172,7 @@ export default function NewEmployeeModal({
               className="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 flex items-center gap-1.5 disabled:opacity-50 transition-all cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              {loading ? "Guardando..." : "Guardar Empleado"}
+              {loading ? "Guardando..." : "Guardar Colaborador"}
             </button>
           </div>
         </form>

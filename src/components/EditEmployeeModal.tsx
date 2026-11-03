@@ -17,6 +17,7 @@ import {
   KeyRound,
   Mail,
 } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 
 interface LocationItem {
   id: string;
@@ -50,6 +51,7 @@ export default function EditEmployeeModal({
   employee,
   locations,
 }: EditEmployeeModalProps) {
+  const toast = useToast();
   const [name, setName] = useState<string>(employee.name);
   const [documentNumber, setDocumentNumber] = useState<string>(employee.documentNumber);
   const [email, setEmail] = useState<string>(employee.email || employee.user?.email || "");
@@ -87,12 +89,17 @@ export default function EditEmployeeModal({
 
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.error || "Error al restablecer la contraseña");
+        throw new Error(json.error || "Ocurrió un error al restablecer la contraseña, intenta de nuevo");
       }
 
-      setSuccessMsg(json.message || "Contraseña restablecida a la cédula del empleado");
+      toast.success("¡Contraseña restablecida exitosamente!");
+      setSuccessMsg(json.message || "Contraseña restablecida a la cédula del colaborador");
     } catch (err: any) {
-      setError(err?.message || "Ocurrió un error al restablecer la contraseña");
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setResetLoading(false);
     }
@@ -144,13 +151,18 @@ export default function EditEmployeeModal({
 
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.error || "Error al actualizar empleado");
+        throw new Error(json.error || "Ocurrió un error al actualizar el colaborador, intenta de nuevo");
       }
 
+      toast.success("¡Datos del colaborador actualizados!");
       onSuccess(json.employee);
       onClose();
     } catch (err: any) {
-      setError(err?.message || "Ocurrió un error al guardar los cambios");
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

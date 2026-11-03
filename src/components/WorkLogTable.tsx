@@ -6,6 +6,7 @@ import { WorkLog } from "@/types/payroll";
 import { formatMinutesToHours } from "@/lib/calculations";
 import { Trash2, Download, Table, Calendar, ShieldCheck, Lock, Pencil } from "lucide-react";
 import EditWorkLogModal from "./EditWorkLogModal";
+import { useToast } from "@/components/ToastProvider";
 
 interface WorkLogTableProps {
   logs: WorkLog[];
@@ -13,6 +14,7 @@ interface WorkLogTableProps {
 }
 
 export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) {
+  const toast = useToast();
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === "ADMIN";
 
@@ -36,12 +38,13 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
       const res = await fetch(`/api/work-logs/${id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Error al eliminar el registro");
+        toast.error(data.error || "Ocurrió un error al eliminar el registro, intenta de nuevo");
         return;
       }
+      toast.success("¡Turno eliminado exitosamente!");
       onLogDeleted();
     } catch (err: any) {
-      alert("Error de conexión al eliminar registro: " + err.message);
+      toast.error("Ocurrió un error, intenta de nuevo");
     } finally {
       setDeletingId(null);
     }
@@ -125,7 +128,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
             <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[11px] font-bold border-b border-slate-700">
               <tr>
                 <th className="py-3.5 px-3.5">Fecha</th>
-                <th className="py-3.5 px-3">Empleado</th>
+                <th className="py-3.5 px-3">Colaborador</th>
                 <th className="py-3.5 px-3">Turno / Horario</th>
                 <th className="py-3.5 px-3">Autorizado Por</th>
                 <th className="py-3.5 px-3 text-right">Horas</th>
@@ -236,7 +239,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                       <div className="flex items-center justify-center gap-1">
                         <button
                           onClick={() => setEditingLog(log)}
-                          title="Editar turno (Admin)"
+                          title="Editar turno (Gerente)"
                           className="text-slate-400 hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 transition-colors cursor-pointer"
                         >
                           <Pencil className="w-4 h-4" />

@@ -71,7 +71,10 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
         onClose();
       }, 1800);
     } catch (err: any) {
-      setError(err.message || "Error al procesar la solicitud");
+      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      setError(msg);
     } finally {
       setLoading(false);
     }

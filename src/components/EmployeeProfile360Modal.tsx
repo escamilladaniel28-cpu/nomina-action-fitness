@@ -22,6 +22,7 @@ import {
   Power,
   Lock,
 } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 
 interface LocationItem {
   id: string;
@@ -50,6 +51,7 @@ export default function EmployeeProfile360Modal({
   onEditWorkLog,
   onDataChanged,
 }: EmployeeProfile360ModalProps) {
+  const toast = useToast();
   const targetId = employeeId || employee?.id;
 
   const [data, setData] = useState<{
@@ -116,15 +118,19 @@ export default function EmployeeProfile360Modal({
       });
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.error || "Error al eliminar el turno");
+        throw new Error(json.error || "Ocurrió un error al eliminar el turno, intenta de nuevo");
       }
 
+      toast.success("¡Turno eliminado exitosamente!");
       await fetchProfile();
       if (onDataChanged) {
         onDataChanged();
       }
     } catch (err: any) {
-      alert(err?.message || "Ocurrió un error al eliminar el turno");
+      const msg = err?.message && !err.message.includes("Prisma") && !err.message.includes("500")
+        ? err.message
+        : "Ocurrió un error, intenta de nuevo";
+      toast.error(msg);
     } finally {
       setDeletingId(null);
     }

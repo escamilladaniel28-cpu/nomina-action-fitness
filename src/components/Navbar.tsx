@@ -85,7 +85,7 @@ export default function Navbar() {
                         : "bg-blue-600 text-white"
                     }`}
                   >
-                    {user?.role}
+                    {isAdmin ? "Gerente" : "Colaborador"}
                   </span>
                 </div>
               </div>
