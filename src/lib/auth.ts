@@ -127,7 +127,7 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
   },
-  secret: process.env.NEXTAUTH_SECRET || "action-fitness-super-secret-key-2026-viva-barranquilla",
+  secret: process.env.NEXTAUTH_SECRET,
 };
 
 /**
