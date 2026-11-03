@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   RefreshCw,
   Power,
+  Lock,
 } from "lucide-react";
 
 interface LocationItem {
@@ -411,7 +412,16 @@ export default function EmployeeProfile360Modal({
                               </td>
 
                               <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                                <div className="flex items-center justify-center gap-1.5">
+                                {log.isClosed ? (
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-800 rounded text-[10px] font-bold border border-amber-200 cursor-not-allowed"
+                                    title="Quincena cerrada: este turno está bloqueado contra modificaciones"
+                                  >
+                                    <Lock className="w-3 h-3 text-amber-600" />
+                                    <span>Quincena cerrada</span>
+                                  </span>
+                                ) : (
+                                  <div className="flex items-center justify-center gap-1.5">
                                   <button
                                     type="button"
                                     onClick={() => onEditWorkLog(log, emp)}
@@ -435,6 +445,7 @@ export default function EmployeeProfile360Modal({
                                     )}
                                   </button>
                                 </div>
+                                )}
                               </td>
                             </tr>
                           );

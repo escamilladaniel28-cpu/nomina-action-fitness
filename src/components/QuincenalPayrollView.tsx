@@ -329,17 +329,11 @@ export default function QuincenalPayrollView({
       {/* Barra de Controles y Acciones Gerenciales */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-              Módulo Gerencial
-            </span>
-            <span className="text-xs text-slate-400">• Liquidación Consolidada</span>
-          </div>
-          <h2 className="text-xl font-black text-slate-900 mt-1">
-            Generar Nómina Quincenal
+          <h2 className="text-xl font-black text-slate-900 tracking-tight">
+            Liquidación Quincenal de Nómina
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Cálculo integral de todos los empleados de la sede Viva Barranquilla ({quincenaLabel})
+            Cálculo integral por colaborador de la sede Viva Barranquilla ({quincenaLabel})
           </p>
         </div>
 
@@ -737,7 +731,7 @@ export default function QuincenalPayrollView({
                     <td className="py-3 px-3 text-center">
                       <button
                         onClick={() => setPaySlipTarget(row.emp)}
-                        className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-colors inline-flex items-center gap-1 cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>Ver</span>

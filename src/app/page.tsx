@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Employee, WorkLog } from "@/types/payroll";
 import WorkLogForm from "@/components/WorkLogForm";
@@ -9,7 +8,7 @@ import WorkLogTable from "@/components/WorkLogTable";
 import NewEmployeeModal from "@/components/NewEmployeeModal";
 import PaySlipModal from "@/components/PaySlipModal";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
-import { UserPlus, Users, Clock, DollarSign, Briefcase, ReceiptText, ShieldAlert, KeyRound } from "lucide-react";
+import { UserPlus, Users, Clock, DollarSign, ReceiptText, ShieldAlert, KeyRound } from "lucide-react";
 
 export default function Home() {
   const { data: session } = useSession();
@@ -68,25 +67,16 @@ export default function Home() {
   return (
     <main className="bg-slate-50 min-h-screen py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Barra Superior con Rol y Acciones */}
+        {/* Barra Superior de Control */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-900 tracking-tight">
-                {isAdmin ? "Panel General de Turnos y Nómina" : `Mis Turnos — ${user?.name || "Colaborador"}`}
-              </h1>
-              <span
-                className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                  isAdmin ? "bg-amber-400 text-slate-950" : "bg-blue-100 text-blue-800 border border-blue-200"
-                }`}
-              >
-                {isAdmin ? "Modo Administrador" : "Portal Empleado"}
-              </span>
-            </div>
+            <h1 className="text-xl font-black text-slate-900 tracking-tight">
+              {isAdmin ? "Supervisión de Turnos" : "Mis Turnos Laborados"}
+            </h1>
             <p className="text-xs text-slate-500 mt-0.5">
               {isAdmin
-                ? "Sede Viva Barranquilla • Supervisión de turnos de todo el equipo"
-                : "Registra tus turnos diarios y consulta tu liquidación personal"}
+                ? "Sede Viva Barranquilla • Registro y consulta de turnos del equipo"
+                : `${user?.name || "Colaborador"} • Registro de turnos diarios y consulta de liquidación`}
             </p>
           </div>
 
@@ -98,7 +88,7 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setIsMyPaySlipOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition-all cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                   >
                     <ReceiptText className="w-4 h-4" />
                     <span>Ver Mi Desprendible</span>
@@ -108,33 +98,23 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => setIsPasswordModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-100 font-bold text-xs rounded-xl shadow-sm transition-all cursor-pointer border border-slate-700"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 transition-all cursor-pointer"
                 >
-                  <KeyRound className="w-4 h-4 text-amber-400" />
+                  <KeyRound className="w-4 h-4 text-slate-600" />
                   <span>Cambiar Contraseña</span>
                 </button>
               </>
             )}
 
-            {/* Si es Admin, tiene acceso a Modo Gerente y Nuevo Empleado */}
+            {/* Si es Admin, botón primario de Nuevo Empleado */}
             {isAdmin && (
-              <>
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition-all"
-                >
-                  <Briefcase className="w-4 h-4 text-slate-950" />
-                  <span>Modo Gerente</span>
-                </Link>
-
-                <button
-                  onClick={() => setIsEmployeeModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs rounded-xl shadow-sm transition-all cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4 text-white" />
-                  <span>Nuevo Empleado</span>
-                </button>
-              </>
+              <button
+                onClick={() => setIsEmployeeModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4 text-slate-950" />
+                <span>Nuevo Empleado</span>
+              </button>
             )}
           </div>
         </div>

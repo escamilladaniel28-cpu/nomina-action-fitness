@@ -441,7 +441,7 @@ export default function AdminPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors"
+              className="p-2 rounded-xl text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors cursor-pointer"
               title="Volver al Registro de Turnos"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -449,27 +449,24 @@ export default function AdminPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-black text-slate-900 tracking-tight">
-                  Dashboard de Administración y Gerencia
+                  Gestión de Nómina y Turnos
                 </h1>
-                <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-400 text-slate-950">
-                  GERENCIA
-                </span>
                 {currentPeriodStatus?.status === "PAGADA" ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white shadow-xs">
-                    ✅ Pagada (Inmutable)
+                    ✅ Pagada
                   </span>
                 ) : currentPeriodStatus?.status === "CERRADA" ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-600 text-white shadow-xs">
-                    🔴 CERRADA (Pendiente de Pago)
+                    🔴 Cerrada
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white shadow-xs">
-                    🟢 EN CURSO (Abierta para edición)
+                    🟢 En Curso
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                {locationLabel} • Registro de Trabajo Suplementario ({monthLabel})
+                {locationLabel} • Período {monthLabel} {selectedYear}
               </p>
             </div>
           </div>
@@ -811,7 +808,7 @@ export default function AdminPage() {
             onClick={() => setActiveView("NOMINA_QUINCENAL")}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeView === "NOMINA_QUINCENAL"
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-slate-900 text-amber-400 font-extrabold shadow-sm"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             }`}
           >
@@ -823,7 +820,7 @@ export default function AdminPage() {
             onClick={() => setActiveView("CONSOLIDADO_MENSUAL")}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeView === "CONSOLIDADO_MENSUAL"
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-slate-900 text-amber-400 font-extrabold shadow-sm"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             }`}
           >
@@ -835,7 +832,7 @@ export default function AdminPage() {
             onClick={() => setActiveView("SOLICITUDES_PENDIENTES")}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeView === "SOLICITUDES_PENDIENTES"
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-slate-900 text-amber-400 font-extrabold shadow-sm"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             }`}
           >
@@ -1153,11 +1150,11 @@ export default function AdminPage() {
                                                 <div className="flex items-center justify-center gap-1.5">
                                                   {log.isClosed ? (
                                                     <span
-                                                      className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-500 rounded-lg text-[10px] font-bold border border-slate-200 cursor-not-allowed"
-                                                      title="Turno bloqueado por cierre contable de quincena"
+                                                      className="inline-flex items-center gap-1 px-2 py-1 bg-amber-50 text-amber-800 rounded-lg text-[10px] font-bold border border-amber-200 cursor-not-allowed"
+                                                      title="Quincena cerrada: este turno está bloqueado contra modificaciones"
                                                     >
-                                                      <Lock className="w-3 h-3 text-slate-400" />
-                                                      Bloqueado
+                                                      <Lock className="w-3 h-3 text-amber-600" />
+                                                      Quincena cerrada
                                                     </span>
                                                   ) : (
                                                     <>
@@ -1165,7 +1162,7 @@ export default function AdminPage() {
                                                         type="button"
                                                         onClick={() => setEditingWorkLog({ log, employee: item.employee })}
                                                         title="Editar turno (Horario, Sede, Turno)"
-                                                        className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors cursor-pointer border border-blue-200"
+                                                        className="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg transition-colors cursor-pointer border border-amber-200"
                                                       >
                                                         <Pencil className="w-3.5 h-3.5" />
                                                       </button>
@@ -1173,7 +1170,7 @@ export default function AdminPage() {
                                                         type="button"
                                                         onClick={() => handleDeleteWorkLog(log.id)}
                                                         title="Eliminar turno"
-                                                        className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors cursor-pointer border border-red-200"
+                                                        className="p-1.5 bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-500 rounded-lg transition-colors cursor-pointer border border-slate-200"
                                                       >
                                                         <Trash2 className="w-3.5 h-3.5" />
                                                       </button>

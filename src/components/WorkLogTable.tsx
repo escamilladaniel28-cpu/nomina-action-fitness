@@ -131,7 +131,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                 <th className="py-3.5 px-3 text-right">Horas</th>
                 <th className="py-3.5 px-3 text-center">Festivo</th>
                 <th className="py-3.5 px-3 text-right">Total Liquidado</th>
-                <th className="py-3.5 px-3 text-center">Acción</th>
+                <th className="py-3.5 px-3 text-center">{isAdmin ? "Acción" : "Estado"}</th>
               </tr>
             </thead>
 
@@ -227,22 +227,20 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                     {log.isClosed ? (
                       <span
                         title="Quincena Cerrada: Este registro está bloqueado contra edición y eliminación."
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md"
                       >
                         <Lock className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Cerrado</span>
+                        <span>Quincena cerrada</span>
                       </span>
-                    ) : (
+                    ) : isAdmin ? (
                       <div className="flex items-center justify-center gap-1">
-                        {isAdmin && (
-                          <button
-                            onClick={() => setEditingLog(log)}
-                            title="Editar turno (Admin)"
-                            className="text-slate-400 hover:text-blue-600 p-1.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                        )}
+                        <button
+                          onClick={() => setEditingLog(log)}
+                          title="Editar turno (Admin)"
+                          className="text-slate-400 hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => handleDelete(log.id)}
                           disabled={deletingId === log.id}
@@ -252,6 +250,10 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                        <span>Registrado</span>
+                      </span>
                     )}
                   </td>
                 </tr>
