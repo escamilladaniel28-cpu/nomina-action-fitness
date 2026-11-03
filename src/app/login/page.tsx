@@ -18,6 +18,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawCallbackUrl = searchParams.get("callbackUrl");
+  const urlError = searchParams.get("error");
   // Evitar bucles: si callbackUrl apunta a login o está vacío, ir a la ruta por defecto
   const callbackUrl = rawCallbackUrl && !rawCallbackUrl.includes("/login") ? rawCallbackUrl : "/";
 
@@ -26,6 +27,17 @@ function LoginForm() {
   const [password, setPassword] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Manejo de errores de redirección (ej: AccessDenied desde middleware cuando un empleado intenta acceder a /admin)
+  useEffect(() => {
+    if (urlError === "AccessDenied") {
+      setError("No tienes permisos de administrador.");
+    } else if (urlError === "CredentialsSignin") {
+      setError("Credenciales inválidas. Por favor verifica tus datos.");
+    } else if (urlError) {
+      setError("Ha ocurrido un error de autenticación. Por favor inicia sesión.");
+    }
+  }, [urlError]);
 
   // Estados para el Modal de Verificación de Seguridad (Admin)
   const [isPinModalOpen, setIsPinModalOpen] = useState<boolean>(false);
@@ -104,7 +116,7 @@ function LoginForm() {
         setPin("");
         pinInputRef.current?.focus();
       } else {
-        const dest = callbackUrl && !callbackUrl.includes("/login") && !callbackUrl.includes("error=") ? callbackUrl : "/admin";
+        const dest = rawCallbackUrl && !rawCallbackUrl.includes("/login") && !rawCallbackUrl.includes("error=") ? rawCallbackUrl : "/admin";
         window.location.href = dest;
       }
     } catch (err: any) {
@@ -152,7 +164,11 @@ function LoginForm() {
         setError(res.error === "CredentialsSignin" ? "Credenciales inválidas" : res.error);
         setLoading(false);
       } else {
-        const dest = callbackUrl && !callbackUrl.includes("/login") ? callbackUrl : "/";
+        // Para colaboradores regulares, si callbackUrl intentaba ir a /admin (ej: tras ser redirigido con AccessDenied), redirigir a /
+        const isTargetingAdmin = callbackUrl.startsWith("/admin");
+        const dest = !isTargetingAdmin && callbackUrl && !callbackUrl.includes("/login") && !callbackUrl.includes("error=")
+          ? callbackUrl
+          : "/";
         window.location.href = dest;
       }
     } catch (err: any) {
