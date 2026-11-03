@@ -65,12 +65,12 @@ export default function Home() {
   const myEmployeeProfile = employees.find((e) => e.id === user?.employeeId) || employees[0] || null;
 
   return (
-    <main className="bg-slate-50 min-h-screen py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <main className="bg-slate-50 min-h-screen py-4 sm:py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
         {/* Barra Superior de Control */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
           <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
               {isAdmin ? "Supervisión de Turnos" : "Mis Turnos Laborados"}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -80,7 +80,7 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
             {/* Si es empleado, puede ver su propio desprendible y cambiar contraseña */}
             {!isAdmin && (
               <>
@@ -88,7 +88,7 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setIsMyPaySlipOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 transition-all cursor-pointer w-full sm:w-auto"
                   >
                     <ReceiptText className="w-4 h-4" />
                     <span>Ver Mi Desprendible</span>
@@ -98,7 +98,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => setIsPasswordModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 transition-all cursor-pointer w-full sm:w-auto"
                 >
                   <KeyRound className="w-4 h-4 text-slate-600" />
                   <span>Cambiar Contraseña</span>
@@ -110,7 +110,7 @@ export default function Home() {
             {isAdmin && (
               <button
                 onClick={() => setIsEmployeeModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 transition-all cursor-pointer w-full sm:w-auto"
               >
                 <UserPlus className="w-4 h-4 text-slate-950" />
                 <span>Nuevo Colaborador</span>
@@ -120,30 +120,30 @@ export default function Home() {
         </div>
 
         {/* 3 Tarjetas de Resumen */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5">
+          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
                 {isAdmin ? "Colaboradores Activos" : "Mi Cargo / Rol"}
               </p>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+              <p className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mt-1">
                 {isAdmin ? employees.length : myEmployeeProfile?.role || "COLABORADOR"}
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 {isAdmin ? "Equipo en nómina" : `C.C. ${myEmployeeProfile?.documentNumber || "N/A"}`}
               </p>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Users className="w-6 h-6 text-blue-600" />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
                 {isAdmin ? "Horas Registradas" : "Mis Horas Laboradas"}
               </p>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+              <p className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mt-1">
                 {Math.round(totalHoras * 100) / 100}{" "}
                 <span className="text-xs font-semibold text-slate-400">hrs</span>
               </p>
@@ -151,23 +151,23 @@ export default function Home() {
                 {isAdmin ? "Total general turnos" : `${logs.length} turnos registrados`}
               </p>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Clock className="w-6 h-6 text-amber-600" />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600" />
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
                 {isAdmin ? "Total Suplementario" : "Total Devengado Turnos"}
               </p>
-              <p className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">
+              <p className="text-xl sm:text-2xl md:text-3xl font-black text-emerald-600 mt-1">
                 ${totalNomina.toLocaleString("es-CO")}
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5">Pesos colombianos (COP)</p>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <DollarSign className="w-6 h-6 text-emerald-600" />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <DollarSign className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600" />
             </div>
           </div>
         </div>

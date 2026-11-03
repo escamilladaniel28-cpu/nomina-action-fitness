@@ -446,39 +446,39 @@ export default function PaySlipModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in">
+      <div className="bg-white rounded-2xl shadow-2xl w-[95vw] sm:w-full sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Cabecera del Modal Action Fitness */}
-        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500/80">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black">
-              <FileText className="w-5 h-5" />
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500/80 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shrink-0">
+              <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-white tracking-wide">
-                  ACTION FITNESS • Desprendible de Nómina
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-white tracking-wide truncate">
+                  Desprendible de Nómina
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-400 text-slate-950">
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-400 text-slate-950 shrink-0">
                   LEGAL 2026
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
-                {employee.name} (C.C. {employee.documentNumber}) — Cargo: {employee.role}
+              <p className="text-[11px] sm:text-xs text-slate-300 truncate">
+                {employee.name} (C.C. {employee.documentNumber})
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+            className="text-slate-400 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Cuerpo del Modal */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-700">
+        <div className="p-3.5 sm:p-6 overflow-y-auto space-y-4 sm:space-y-6 flex-1 text-slate-700">
           {/* Selector de Período y Datos Base */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
             <div>
@@ -1029,7 +1029,7 @@ export default function PaySlipModal({
           </div>
 
           {/* Tarjeta de Resumen Neto Final */}
-          <div className="bg-slate-900 text-white p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg border-2 border-amber-500">
+          <div className="bg-slate-900 text-white p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shadow-lg border-2 border-amber-500">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs uppercase tracking-wider text-slate-400 font-bold">
@@ -1039,17 +1039,16 @@ export default function PaySlipModal({
                   {periodLabel}
                 </span>
               </div>
-              <p className="text-xs text-slate-300 mt-1">
-                Fecha Liquidación: <strong className="text-white">{settlementDateStr}</strong> •
-                Fecha Impresión: <strong className="text-white">{printDateStr}</strong>
+              <p className="text-[11px] sm:text-xs text-slate-300 mt-1">
+                Fecha Liquidación: <strong className="text-white">{settlementDateStr}</strong>
               </p>
             </div>
 
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <span className="text-xs text-slate-400 uppercase font-semibold block">
                 Total Neto a Transferir
               </span>
-              <span className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">
+              <span className="text-xl sm:text-3xl font-black text-amber-400 tracking-tight">
                 ${netPay.toLocaleString("es-CO")} <span className="text-xs text-slate-300">COP</span>
               </span>
             </div>
@@ -1057,11 +1056,11 @@ export default function PaySlipModal({
         </div>
 
         {/* Footer con Acciones */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-colors cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-colors cursor-pointer text-center"
           >
             Cerrar
           </button>
@@ -1069,10 +1068,10 @@ export default function PaySlipModal({
           <button
             type="button"
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black rounded-xl text-xs shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black rounded-xl text-xs shadow-md shadow-amber-500/20 transition-all cursor-pointer text-center"
           >
-            <Download className="w-4 h-4 text-slate-950" />
-            <span>Descargar Desprendible PDF (Action Fitness)</span>
+            <Download className="w-4 h-4 text-slate-950 shrink-0" />
+            <span>Descargar Desprendible PDF</span>
           </button>
         </div>
       </div>

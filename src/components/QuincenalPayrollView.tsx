@@ -662,18 +662,18 @@ export default function QuincenalPayrollView({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
+            <table className="w-full text-left text-xs text-slate-600 whitespace-nowrap">
               <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[11px] font-bold border-b border-slate-700">
                 <tr>
                   <th className="py-3.5 px-4">Colaborador / Cargo</th>
-                  <th className="py-3.5 px-3">Cédula</th>
-                  <th className="py-3.5 px-3 text-right">Básico Quincena</th>
-                  <th className="py-3.5 px-3 text-right">Turnos / Extras</th>
-                  <th className="py-3.5 px-3 text-right">Aux. Transporte</th>
-                  <th className="py-3.5 px-3 text-right">Total Devengado</th>
-                  <th className="py-3.5 px-3 text-right">Salud (4%)</th>
-                  <th className="py-3.5 px-3 text-right">Pensión (4%)</th>
-                  <th className="py-3.5 px-3 text-right">Total Deducido</th>
+                  <th className="py-3.5 px-3 hidden md:table-cell">Cédula</th>
+                  <th className="py-3.5 px-3 text-right hidden sm:table-cell">Básico Quincena</th>
+                  <th className="py-3.5 px-3 text-right hidden lg:table-cell">Turnos / Extras</th>
+                  <th className="py-3.5 px-3 text-right hidden lg:table-cell">Aux. Transporte</th>
+                  <th className="py-3.5 px-3 text-right hidden sm:table-cell">Total Devengado</th>
+                  <th className="py-3.5 px-3 text-right hidden xl:table-cell">Salud (4%)</th>
+                  <th className="py-3.5 px-3 text-right hidden xl:table-cell">Pensión (4%)</th>
+                  <th className="py-3.5 px-3 text-right hidden md:table-cell">Total Deducido</th>
                   <th className="py-3.5 px-4 text-right">Neto Quincena</th>
                   <th className="py-3.5 px-3 text-center">Desprendible</th>
                 </tr>
@@ -683,25 +683,30 @@ export default function QuincenalPayrollView({
                   <tr key={row.emp.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-4">
                       <div className="font-bold text-slate-900">{row.emp.name}</div>
-                      <span
-                        className={`inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border ${
-                          row.emp.role === "COACH_PRO"
-                            ? "bg-amber-100 text-amber-950 border-amber-300 font-extrabold shadow-xs"
-                            : row.emp.role === "COACH"
-                            ? "bg-purple-100 text-purple-800 border-purple-200"
-                            : "bg-slate-100 text-slate-700 border-slate-200"
-                        }`}
-                      >
-                        {row.emp.role}
-                      </span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span
+                          className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                            row.emp.role === "COACH_PRO"
+                              ? "bg-amber-100 text-amber-950 border-amber-300 font-extrabold shadow-xs"
+                              : row.emp.role === "COACH"
+                              ? "bg-purple-100 text-purple-800 border-purple-200"
+                              : "bg-slate-100 text-slate-700 border-slate-200"
+                          }`}
+                        >
+                          {row.emp.role}
+                        </span>
+                        <span className="md:hidden text-[10px] text-slate-400 font-mono">
+                          CC: {row.emp.documentNumber}
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">
+                    <td className="py-3 px-3 text-slate-500 font-mono text-[11px] hidden md:table-cell">
                       {row.emp.documentNumber}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono text-slate-700">
+                    <td className="py-3 px-3 text-right font-mono text-slate-700 hidden sm:table-cell">
                       ${row.basicQuincenal.toLocaleString("es-CO")}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono">
+                    <td className="py-3 px-3 text-right font-mono hidden lg:table-cell">
                       <div className="font-bold text-blue-600">
                         ${row.pagoTurnos.toLocaleString("es-CO")}
                       </div>
@@ -709,7 +714,7 @@ export default function QuincenalPayrollView({
                         {row.turnosCount} turnos ({row.horasTurnos}h)
                       </div>
                     </td>
-                    <td className="py-3 px-3 text-right font-mono">
+                    <td className="py-3 px-3 text-right font-mono hidden lg:table-cell">
                       <div
                         className={
                           row.auxTransporte > 0
@@ -725,16 +730,16 @@ export default function QuincenalPayrollView({
                           : "Excluido > 2 SMMLV"}
                       </div>
                     </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 bg-slate-50/50">
+                    <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 bg-slate-50/50 hidden sm:table-cell">
                       ${row.totalDevengado.toLocaleString("es-CO")}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono text-red-600">
+                    <td className="py-3 px-3 text-right font-mono text-red-600 hidden xl:table-cell">
                       -${row.deduccionSalud.toLocaleString("es-CO")}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono text-red-600">
+                    <td className="py-3 px-3 text-right font-mono text-red-600 hidden xl:table-cell">
                       -${row.deduccionPension.toLocaleString("es-CO")}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-red-700 bg-red-50/30">
+                    <td className="py-3 px-3 text-right font-mono font-bold text-red-700 bg-red-50/30 hidden md:table-cell">
                       -${row.totalDeducciones.toLocaleString("es-CO")}
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-black text-sm text-emerald-700 bg-emerald-50/40">
@@ -754,34 +759,35 @@ export default function QuincenalPayrollView({
               </tbody>
               <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
                 <tr>
-                  <td colSpan={2} className="py-3.5 px-4 text-slate-900 uppercase text-[11px]">
-                    TOTALES EMPRESA ({payrollRows.length} COLABORADORES):
+                  <td className="py-3.5 px-4 text-slate-900 uppercase text-[11px]">
+                    TOTALES:
                   </td>
-                  <td className="py-3.5 px-3 text-right font-mono">
+                  <td className="py-3.5 px-3 hidden md:table-cell"></td>
+                  <td className="py-3.5 px-3 text-right font-mono hidden sm:table-cell">
                     ${payrollRows.reduce((a, b) => a + b.basicQuincenal, 0).toLocaleString("es-CO")}
                   </td>
-                  <td className="py-3.5 px-3 text-right font-mono text-blue-700">
+                  <td className="py-3.5 px-3 text-right font-mono text-blue-700 hidden lg:table-cell">
                     ${totals.totalTurnosPago.toLocaleString("es-CO")}
                   </td>
-                  <td className="py-3.5 px-3 text-right font-mono text-emerald-700">
+                  <td className="py-3.5 px-3 text-right font-mono text-emerald-700 hidden lg:table-cell">
                     ${totals.totalTransporte.toLocaleString("es-CO")}
                   </td>
-                  <td className="py-3.5 px-3 text-right font-mono text-slate-900 font-black">
+                  <td className="py-3.5 px-3 text-right font-mono text-slate-900 font-black hidden sm:table-cell">
                     ${totals.totalDevengado.toLocaleString("es-CO")}
                   </td>
-                  <td className="py-3.5 px-3 text-right font-mono text-red-700">
+                  <td className="py-3.5 px-3 text-right font-mono text-red-700 hidden xl:table-cell">
                     -${totals.totalSalud.toLocaleString("es-CO")}
                   </td>
-                  <td className="py-3.5 px-3 text-right font-mono text-red-700">
+                  <td className="py-3.5 px-3 text-right font-mono text-red-700 hidden xl:table-cell">
                     -${totals.totalPension.toLocaleString("es-CO")}
                   </td>
-                  <td className="py-3.5 px-3 text-right font-mono text-red-800 font-black">
+                  <td className="py-3.5 px-3 text-right font-mono text-red-700 font-black hidden md:table-cell">
                     -${totals.totalDeducciones.toLocaleString("es-CO")}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono text-emerald-800 font-black text-sm">
                     ${totals.totalNeto.toLocaleString("es-CO")} COP
                   </td>
-                  <td></td>
+                  <td className="py-3.5 px-3"></td>
                 </tr>
               </tfoot>
             </table>

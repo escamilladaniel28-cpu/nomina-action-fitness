@@ -183,15 +183,15 @@ export default function PendingRequestsView({
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs whitespace-nowrap">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Colaborador</th>
-                  <th className="py-3 px-4">Cédula</th>
-                  <th className="py-3 px-4">Correo Electrónico</th>
+                  <th className="py-3 px-4 hidden sm:table-cell">Cédula</th>
+                  <th className="py-3 px-4 hidden md:table-cell">Correo Electrónico</th>
                   <th className="py-3 px-4">Cargo / Rol</th>
-                  <th className="py-3 px-4 text-right">Salario Automático</th>
-                  <th className="py-3 px-4">Fecha Solicitud</th>
+                  <th className="py-3 px-4 text-right hidden sm:table-cell">Salario Automático</th>
+                  <th className="py-3 px-4 hidden lg:table-cell">Fecha Solicitud</th>
                   <th className="py-3 px-4 text-center">Estado</th>
                   <th className="py-3 px-4 text-right">Acción</th>
                 </tr>
@@ -222,13 +222,18 @@ export default function PendingRequestsView({
                           <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center font-bold text-xs shrink-0">
                             {emp?.name.charAt(0) || "U"}
                           </div>
-                          <span>{emp?.name || "Sin Perfil"}</span>
+                          <div>
+                            <span>{emp?.name || "Sin Perfil"}</span>
+                            <div className="sm:hidden text-[10px] text-slate-400 font-mono mt-0.5">
+                              CC: {emp?.documentNumber || "N/A"}
+                            </div>
+                          </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-700">
+                      <td className="py-3.5 px-4 font-mono text-slate-700 hidden sm:table-cell">
                         {emp?.documentNumber || "N/A"}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 font-mono">
+                      <td className="py-3.5 px-4 text-slate-600 font-mono hidden md:table-cell">
                         {item.email}
                       </td>
                       <td className="py-3.5 px-4">
@@ -244,7 +249,7 @@ export default function PendingRequestsView({
                           {emp?.role || "COLABORADOR"}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap hidden sm:table-cell">
                         <div className="font-mono font-bold text-emerald-700 text-xs">
                           ${autoSalary.toLocaleString("es-CO")} COP
                         </div>
@@ -252,7 +257,7 @@ export default function PendingRequestsView({
                           Asignado por Rol
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                      <td className="py-3.5 px-4 text-slate-500 text-[11px] hidden lg:table-cell">
                         {dateStr}
                       </td>
                       <td className="py-3.5 px-4 text-center">
@@ -284,19 +289,19 @@ export default function PendingRequestsView({
       {/* MODAL DE CONFIRMACIÓN DE APROBACIÓN (SALARIO AUTOMÁTICO) */}
       {/* ======================================================== */}
       {selectedUserForApproval && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col border border-slate-200 animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-[95vw] sm:w-full sm:max-w-md max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 animate-in zoom-in-95">
             {/* Cabecera del Modal */}
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold shrink-0">
                   <UserCheck className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white tracking-wide">
-                    Confirmar Aprobación de Cuenta
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white tracking-wide truncate">
+                    Confirmar Aprobación
                   </h3>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] text-slate-400 truncate">
                     Activación de acceso con salario asignado por rol
                   </p>
                 </div>
@@ -305,7 +310,7 @@ export default function PendingRequestsView({
               <button
                 type="button"
                 onClick={() => setSelectedUserForApproval(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+                className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>

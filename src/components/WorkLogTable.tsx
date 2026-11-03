@@ -88,7 +88,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
       {/* Cabecera de la Tabla */}
-      <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
             <Table className="w-4 h-4 text-blue-600" />
@@ -106,7 +106,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
         <a
           href="/api/export"
           download
-          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all self-start sm:self-auto cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all w-full sm:w-auto cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Descargar Excel</span>
@@ -114,7 +114,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
       </div>
 
       {logs.length === 0 ? (
-        <div className="p-12 text-center">
+        <div className="p-8 sm:p-12 text-center">
           <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-3" />
           <p className="text-sm font-bold text-slate-700">No hay turnos registrados todavía</p>
           <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
@@ -123,16 +123,16 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600">
+          <table className="w-full text-left text-xs text-slate-600 whitespace-nowrap">
             {/* Encabezado en Gris Oscuro Profesional */}
             <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[11px] font-bold border-b border-slate-700">
               <tr>
                 <th className="py-3.5 px-3.5">Fecha</th>
                 <th className="py-3.5 px-3">Colaborador</th>
-                <th className="py-3.5 px-3">Turno / Horario</th>
-                <th className="py-3.5 px-3">Autorizado Por</th>
+                <th className="py-3.5 px-3 hidden sm:table-cell">Turno / Horario</th>
+                <th className="py-3.5 px-3 hidden md:table-cell">Autorizado Por</th>
                 <th className="py-3.5 px-3 text-right">Horas</th>
-                <th className="py-3.5 px-3 text-center">Festivo</th>
+                <th className="py-3.5 px-3 text-center hidden sm:table-cell">Festivo</th>
                 <th className="py-3.5 px-3 text-right">Total Liquidado</th>
                 <th className="py-3.5 px-3 text-center">{isAdmin ? "Acción" : "Estado"}</th>
               </tr>
@@ -178,8 +178,11 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                     <p className="text-[11px] text-slate-400 font-mono">
                       C.C. {log.employee?.documentNumber || "N/A"}
                     </p>
+                    <div className="sm:hidden text-[10px] text-slate-500 font-mono mt-0.5">
+                      Turno: {log.shiftType} {log.isHoliday ? "• Festivo" : ""}
+                    </div>
                   </td>
-                  <td className="py-3 px-3 whitespace-nowrap">
+                  <td className="py-3 px-3 whitespace-nowrap hidden sm:table-cell">
                     <span
                       className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-bold mb-0.5 ${getShiftBadge(
                         log.shiftType
@@ -199,7 +202,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                       )}
                     </p>
                   </td>
-                  <td className="py-3 px-3 whitespace-nowrap text-slate-700">
+                  <td className="py-3 px-3 whitespace-nowrap text-slate-700 hidden md:table-cell">
                     <div className="flex items-center gap-1 text-[11px]">
                       <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                       <span>{log.authorizedBy}</span>
@@ -211,7 +214,7 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
                       {formatMinutesToHours(Math.round(log.hoursWorked * 60))}
                     </div>
                   </td>
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
+                  <td className="py-3 px-3 text-center whitespace-nowrap hidden sm:table-cell">
                     {log.isHoliday ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                         SÍ (1.90x)
@@ -266,13 +269,16 @@ export default function WorkLogTable({ logs, onLogDeleted }: WorkLogTableProps) 
             {/* Pie de Tabla con Totales */}
             <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
               <tr>
-                <td colSpan={4} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wide">
+                <td colSpan={2} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wide sm:hidden">
+                  Totales:
+                </td>
+                <td colSpan={4} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wide hidden sm:table-cell">
                   Totales Acumulados:
                 </td>
                 <td className="py-3 px-3 text-right text-slate-900 font-black">
                   {Math.round(totalHoras * 100) / 100} hrs
                 </td>
-                <td className="py-3 px-3"></td>
+                <td className="py-3 px-3 hidden sm:table-cell"></td>
                 <td className="py-3 px-3 text-right text-emerald-700 text-sm font-black font-mono">
                   ${totalNomina.toLocaleString("es-CO")} COP
                 </td>

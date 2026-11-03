@@ -143,22 +143,22 @@ export default function EmployeeProfile360Modal({
   const hourlyRate = emp?.baseSalary ? emp.baseSalary / 210 : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[94vh] overflow-hidden flex flex-col border border-slate-200 animate-in zoom-in-95">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-5 animate-in fade-in">
+      <div className="bg-white rounded-2xl shadow-2xl w-[95vw] sm:w-full sm:max-w-5xl max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 animate-in zoom-in-95">
         {/* Cabecera Corporativa 360 */}
-        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black">
-              <User className="w-5 h-5" />
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shrink-0">
+              <User className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-white tracking-wide">
-                  Perfil 360° del Colaborador
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-white tracking-wide truncate">
+                  Perfil 360°
                 </h2>
                 {emp?.role && (
                   <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0 ${
                       emp.role === "COACH_PRO"
                         ? "bg-amber-400 text-slate-950"
                         : "bg-purple-500 text-white"
@@ -168,18 +168,18 @@ export default function EmployeeProfile360Modal({
                   </span>
                 )}
                 {emp?.isActive === false && (
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-red-500 text-white">
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-red-500 text-white shrink-0">
                     INACTIVO
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400">
-                {emp ? `${emp.name} • C.C. ${emp.documentNumber}` : "Cargando datos..."}
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                {emp ? `${emp.name} • CC ${emp.documentNumber}` : "Cargando datos..."}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {emp && (
               <button
                 type="button"
@@ -189,10 +189,11 @@ export default function EmployeeProfile360Modal({
                     email: emp.user?.email || null,
                   });
                 }}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 sm:px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span>Editar Empleado</span>
+                <span className="hidden sm:inline">Editar Empleado</span>
+                <span className="sm:hidden">Editar</span>
               </button>
             )}
 
@@ -207,7 +208,7 @@ export default function EmployeeProfile360Modal({
         </div>
 
         {/* Contenido Desplazable */}
-        <div className="p-6 space-y-6 overflow-y-auto">
+        <div className="p-3.5 sm:p-6 space-y-4 sm:space-y-6 overflow-y-auto">
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
               <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
@@ -344,17 +345,17 @@ export default function EmployeeProfile360Modal({
                   </div>
                 ) : (
                   <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-xs">
-                    <table className="w-full text-left text-xs text-slate-600">
+                    <table className="w-full text-left text-xs text-slate-600 whitespace-nowrap">
                       <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[10px] font-bold border-b border-slate-700">
                         <tr>
                           <th className="py-3 px-3.5">Fecha</th>
                           <th className="py-3 px-3">Turno</th>
-                          <th className="py-3 px-3">Sede</th>
-                          <th className="py-3 px-3">Horario</th>
+                          <th className="py-3 px-3 hidden sm:table-cell">Sede</th>
+                          <th className="py-3 px-3 hidden md:table-cell">Horario</th>
                           <th className="py-3 px-3 text-right">Horas</th>
-                          <th className="py-3 px-3 text-center">Festivo</th>
+                          <th className="py-3 px-3 text-center hidden sm:table-cell">Festivo</th>
                           <th className="py-3 px-3 text-right">Liquidado</th>
-                          <th className="py-3 px-3">Auditado Por</th>
+                          <th className="py-3 px-3 hidden lg:table-cell">Auditado Por</th>
                           <th className="py-3 px-3 text-center">Acciones</th>
                         </tr>
                       </thead>
@@ -381,11 +382,11 @@ export default function EmployeeProfile360Modal({
                                 </span>
                               </td>
 
-                              <td className="py-2.5 px-3 whitespace-nowrap text-slate-700">
+                              <td className="py-2.5 px-3 whitespace-nowrap text-slate-700 hidden sm:table-cell">
                                 {log.location?.name || "Sin sede"}
                               </td>
 
-                              <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                              <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600 hidden md:table-cell">
                                 {log.shiftType === "DESCANSO" ? (
                                   <span className="text-slate-400">Descanso de Ley</span>
                                 ) : log.startTime2 ? (
@@ -399,7 +400,7 @@ export default function EmployeeProfile360Modal({
                                 {log.hoursWorked} hrs
                               </td>
 
-                              <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              <td className="py-2.5 px-3 text-center whitespace-nowrap hidden sm:table-cell">
                                 {log.isHoliday ? (
                                   <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-100 text-amber-900 border border-amber-300">
                                     FESTIVO
@@ -413,7 +414,7 @@ export default function EmployeeProfile360Modal({
                                 ${log.totalPayment.toLocaleString("es-CO")}
                               </td>
 
-                              <td className="py-2.5 px-3 whitespace-nowrap text-[10px] text-slate-500">
+                              <td className="py-2.5 px-3 whitespace-nowrap text-[10px] text-slate-500 hidden lg:table-cell">
                                 {log.updatedBy || log.authorizedBy || "-"}
                               </td>
 

@@ -350,9 +350,9 @@ export default function ExecutiveAnalyticsDashboard({
       )}
 
       {/* 2 GRÁFICOS EJECUTIVOS EN PARALELO (GRID 2 COLS) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
         {/* GRÁFICO 1: GASTO NÓMINA VS. SEDE (BARRAS) */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col justify-between min-w-0 overflow-hidden">
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="flex items-center gap-2">
@@ -435,7 +435,7 @@ export default function ExecutiveAnalyticsDashboard({
         </div>
 
         {/* GRÁFICO 2: CURVA DE HORAS EXTRAS Y RECARGOS (ÁREA MONOTONA) */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col justify-between min-w-0 overflow-hidden">
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="flex items-center gap-2">

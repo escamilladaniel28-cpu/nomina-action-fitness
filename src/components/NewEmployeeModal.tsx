@@ -77,22 +77,22 @@ export default function NewEmployeeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95">
-        <div className="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-amber-400" />
-            <h3 className="font-bold text-sm">Registrar Nuevo Colaborador</h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-2 sm:p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-[95vw] sm:w-full sm:max-w-md max-h-[90vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Users className="w-4 h-4 text-amber-400 shrink-0" />
+            <h3 className="font-bold text-sm truncate">Registrar Nuevo Colaborador</h3>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg"
+            className="text-slate-400 hover:text-white p-1 rounded-lg shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
           {error && (
             <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200">
               {error}

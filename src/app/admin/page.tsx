@@ -467,10 +467,10 @@ export default function AdminPage() {
   };
 
   return (
-    <main className="bg-slate-50 min-h-screen py-8">
+    <main className="bg-slate-50 min-h-screen py-4 sm:py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Barra Superior de Control y Exportación */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-3 sm:p-5 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center gap-3">
             <Link
               href="/"
@@ -489,9 +489,9 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-center gap-2.5">
             {/* Barra de Búsqueda por Nombre o Cédula */}
-            <div className="relative flex items-center bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all w-full sm:w-60 md:w-64">
+            <div className="relative flex items-center bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all w-full sm:w-60 md:w-64 sm:col-span-2 md:col-span-1">
               <Search className="w-4 h-4 text-slate-400 shrink-0 mr-1.5" />
               <input
                 type="text"
@@ -559,7 +559,7 @@ export default function AdminPage() {
             <a
               href={`/api/export?month=${selectedMonth}&year=${selectedYear}&locationId=${selectedLocationId}&period=${selectedPeriod}`}
               download
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer w-full sm:w-auto"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>Descargar Excel</span>
@@ -568,7 +568,7 @@ export default function AdminPage() {
             {/* Botón Descargar PDF */}
             <button
               onClick={handleDownloadPDF}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition-all cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition-all cursor-pointer w-full sm:w-auto"
               title="Descargar PDF consolidado"
             >
               <FileText className="w-4 h-4 text-slate-500" />
@@ -578,7 +578,7 @@ export default function AdminPage() {
             {/* Botón Carga Masiva Excel */}
             <button
               onClick={() => setIsBulkUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer w-full sm:w-auto"
               title="Importar turnos masivamente desde Excel"
             >
               <Upload className="w-4 h-4 text-slate-950" />
@@ -642,7 +642,7 @@ export default function AdminPage() {
           </div>
 
           {/* Acciones de Cierre / Reapertura / Pago */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
             {currentPeriodStatus?.status === "PAGADA" ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-800 bg-white/80 border border-emerald-300 rounded-lg">
                 <Lock className="w-3.5 h-3.5 text-emerald-700" />
@@ -653,7 +653,7 @@ export default function AdminPage() {
                 <button
                   onClick={() => handleMarkAsPaidAdmin()}
                   disabled={isPeriodActionLoading}
-                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs w-full sm:w-auto text-center"
                   title="Marcar nómina como PAGADA e inmutable para contabilidad"
                 >
                   {isPeriodActionLoading ? "Procesando..." : `Marcar Pagada (${activePeriodCodeType})`}
@@ -661,7 +661,7 @@ export default function AdminPage() {
                 <button
                   onClick={() => handleToggleClosePeriod()}
                   disabled={isPeriodActionLoading}
-                  className="px-3 py-1 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                  className="px-3 py-1 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-all cursor-pointer w-full sm:w-auto text-center"
                   title="Reabrir quincena para permitir modificaciones"
                 >
                   {isPeriodActionLoading ? "Procesando..." : `Reabrir (${activePeriodCodeType})`}
@@ -671,7 +671,7 @@ export default function AdminPage() {
               <button
                 onClick={() => handleToggleClosePeriod()}
                 disabled={isPeriodActionLoading}
-                className="px-3 py-1 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                className="px-3 py-1 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs w-full sm:w-auto text-center"
                 title="Cerrar y bloquear quincena"
               >
                 {isPeriodActionLoading ? "Procesando..." : `Cerrar Quincena (${activePeriodCodeType})`}
@@ -681,9 +681,9 @@ export default function AdminPage() {
         </div>
 
         {/* 3 Tarjetas Ejecutivas Minimalistas (KPIs Consolidados) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Tarjeta 1: NÓMINA TOTAL */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div className="bg-white p-3 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Nómina Total
@@ -693,7 +693,7 @@ export default function AdminPage() {
               </div>
             </div>
             <div className="mt-3">
-              <p className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
                 ${totalNominaEstimada.toLocaleString("es-CO")}
                 <span className="text-xs text-slate-400 font-sans font-semibold ml-1.5">COP</span>
               </p>
@@ -704,7 +704,7 @@ export default function AdminPage() {
           </div>
 
           {/* Tarjeta 2: COLABORADORES ACTIVOS */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div className="bg-white p-3 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Colaboradores Activos
@@ -714,7 +714,7 @@ export default function AdminPage() {
               </div>
             </div>
             <div className="mt-3">
-              <p className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
                 {activeEmployeesCount}
               </p>
               <p className="text-xs text-slate-500 mt-1">
@@ -724,7 +724,7 @@ export default function AdminPage() {
           </div>
 
           {/* Tarjeta 3: SOLICITUDES PENDIENTES */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div className="bg-white p-3 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Solicitudes Pendientes
@@ -734,7 +734,7 @@ export default function AdminPage() {
               </div>
             </div>
             <div className="mt-3">
-              <p className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
                 {pendingCount}
               </p>
               {pendingCount > 0 ? (
@@ -755,8 +755,8 @@ export default function AdminPage() {
         </div>
 
         {/* Barra de Navegación y Botón de Analíticas */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center gap-2 overflow-x-auto">
             <button
               onClick={() => setActiveView("CONSOLIDADO_MENSUAL")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -891,13 +891,13 @@ export default function AdminPage() {
                 <thead className="bg-slate-800 text-slate-100 uppercase tracking-wider text-[11px] font-bold border-b border-slate-700">
                   <tr>
                     <th className="py-3.5 px-4">Colaborador</th>
-                    <th className="py-3.5 px-3">Cédula</th>
-                    <th className="py-3.5 px-3">Rol</th>
-                    <th className="py-3.5 px-3 text-right">Salario Base</th>
-                    <th className="py-3.5 px-3 text-center">Turnos</th>
-                    <th className="py-3.5 px-3 text-right">Total Horas</th>
-                    <th className="py-3.5 px-3 text-right">HED (Extras)</th>
-                    <th className="py-3.5 px-3 text-right">Festivo (1.90x)</th>
+                    <th className="py-3.5 px-3 hidden sm:table-cell">Cédula</th>
+                    <th className="py-3.5 px-3 hidden md:table-cell">Rol</th>
+                    <th className="py-3.5 px-3 text-right hidden lg:table-cell">Salario Base</th>
+                    <th className="py-3.5 px-3 text-center hidden sm:table-cell">Turnos</th>
+                    <th className="py-3.5 px-3 text-right hidden md:table-cell">Total Horas</th>
+                    <th className="py-3.5 px-3 text-right hidden lg:table-cell">HED (Extras)</th>
+                    <th className="py-3.5 px-3 text-right hidden xl:table-cell">Festivo (1.90x)</th>
                     <th className="py-3.5 px-4 text-right">Total Liquidado</th>
                     <th className="py-3.5 px-4 text-center">Gestión y Acciones</th>
                     <th className="py-3.5 px-3 text-center">Detalle</th>
@@ -925,11 +925,14 @@ export default function AdminPage() {
                                 </span>
                               )}
                             </div>
+                            <div className="sm:hidden text-[10px] text-slate-400 font-mono mt-0.5">
+                              CC: {item.employee.documentNumber || "N/A"} • {item.metrics.shiftsCount} turnos
+                            </div>
                           </td>
-                          <td className="py-3.5 px-3 whitespace-nowrap font-mono text-slate-600">
+                          <td className="py-3.5 px-3 whitespace-nowrap font-mono text-slate-600 hidden sm:table-cell">
                             {item.employee.documentNumber || "N/A"}
                           </td>
-                          <td className="py-3.5 px-3 whitespace-nowrap">
+                          <td className="py-3.5 px-3 whitespace-nowrap hidden md:table-cell">
                             <span
                               className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${getRoleBadge(
                                 item.employee.role
@@ -938,18 +941,18 @@ export default function AdminPage() {
                               {item.employee.role}
                             </span>
                           </td>
-                          <td className="py-3.5 px-3 text-right whitespace-nowrap text-slate-600 font-mono">
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap text-slate-600 font-mono hidden lg:table-cell">
                             ${item.employee.baseSalary.toLocaleString("es-CO")}
                           </td>
-                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                          <td className="py-3.5 px-3 text-center whitespace-nowrap hidden sm:table-cell">
                             <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
                               {item.metrics.shiftsCount} turnos
                             </span>
                           </td>
-                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-slate-900">
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-slate-900 hidden md:table-cell">
                             {item.metrics.totalHoursWorked} hrs
                           </td>
-                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold">
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold hidden lg:table-cell">
                             {item.metrics.totalOvertimeHours > 0 ? (
                               <span className="text-amber-600 font-bold">
                                 {item.metrics.totalOvertimeHours} hrs
@@ -958,7 +961,7 @@ export default function AdminPage() {
                               <span className="text-slate-300">-</span>
                             )}
                           </td>
-                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold">
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold hidden xl:table-cell">
                             {item.metrics.totalHolidayHours > 0 ? (
                               <span className="text-orange-600 font-bold">
                                 {item.metrics.totalHolidayHours} hrs
@@ -1057,11 +1060,11 @@ export default function AdminPage() {
                                         <tr>
                                           <th className="py-2.5 px-3">Fecha</th>
                                           <th className="py-2.5 px-3">Turno</th>
-                                          <th className="py-2.5 px-3">Horario Real</th>
+                                          <th className="py-2.5 px-3 hidden sm:table-cell">Horario Real</th>
                                           <th className="py-2.5 px-3 text-right">Horas</th>
-                                          <th className="py-2.5 px-3 text-center">Festivo</th>
+                                          <th className="py-2.5 px-3 text-center hidden md:table-cell">Festivo</th>
                                           <th className="py-2.5 px-3 text-right">Liquidación</th>
-                                          <th className="py-2.5 px-3">Autorizado Por</th>
+                                          <th className="py-2.5 px-3 hidden lg:table-cell">Autorizado Por</th>
                                           <th className="py-2.5 px-3 text-center">Acciones</th>
                                         </tr>
                                       </thead>
@@ -1084,7 +1087,7 @@ export default function AdminPage() {
                                                   {log.shiftType}
                                                 </span>
                                               </td>
-                                              <td className="py-2 px-3 whitespace-nowrap font-mono text-[11px]">
+                                              <td className="py-2 px-3 whitespace-nowrap font-mono text-[11px] hidden sm:table-cell">
                                                 {isPartido ? (
                                                   <span>{log.startTime1}-{log.endTime1} / {log.startTime2}-{log.endTime2}</span>
                                                 ) : (
@@ -1094,7 +1097,7 @@ export default function AdminPage() {
                                               <td className="py-2 px-3 text-right whitespace-nowrap font-semibold">
                                                 {log.hoursWorked} hrs
                                               </td>
-                                              <td className="py-2 px-3 text-center whitespace-nowrap">
+                                              <td className="py-2 px-3 text-center whitespace-nowrap hidden md:table-cell">
                                                 {log.isHoliday ? (
                                                   <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                                                     SÍ (1.90x)
@@ -1106,7 +1109,7 @@ export default function AdminPage() {
                                               <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-bold text-slate-900">
                                                 ${log.totalPayment.toLocaleString("es-CO")} COP
                                               </td>
-                                              <td className="py-2 px-3 whitespace-nowrap text-slate-700">
+                                              <td className="py-2 px-3 whitespace-nowrap text-slate-700 hidden lg:table-cell">
                                                 <div className="flex items-center gap-1 text-[11px]">
                                                   <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                                                   <span>{log.authorizedBy}</span>
