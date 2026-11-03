@@ -69,12 +69,24 @@ fi
 
 # Verificar herramienta psql
 if ! command -v psql &> /dev/null; then
-  echo "⚠️ Advertencia: 'psql' no se encontró en el PATH actual."
-  echo "Asegúrate de tener las herramientas cliente de PostgreSQL instaladas."
+  WIN_PSQL=$(find "/mnt/c/Program Files/PostgreSQL" -name "psql.exe" 2>/dev/null | head -n 1 || true)
+  if [ -n "${WIN_PSQL}" ]; then
+    PSQL_CMD="${WIN_PSQL}"
+  else
+    echo "========================================================"
+    echo "❌ Error: 'psql' no está instalado en este entorno."
+    echo "========================================================"
+    echo "👉 Para solucionarlo, ejecuta este comando en tu terminal:"
+    echo "   sudo apt update && sudo apt install -y postgresql-client"
+    echo "========================================================"
+    exit 1
+  fi
+else
+  PSQL_CMD="psql"
 fi
 
 echo "🔄 Ejecutando restauración con psql..."
-psql "${DB_URI}" -f "${LATEST_BACKUP}"
+"${PSQL_CMD}" "${DB_URI}" -f "${LATEST_BACKUP}"
 
 echo "========================================================"
 echo "✅ Base de datos restaurada exitosamente desde ${BACKUP_FILENAME}"

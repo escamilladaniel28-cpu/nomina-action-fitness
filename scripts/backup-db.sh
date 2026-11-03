@@ -42,13 +42,31 @@ echo "========================================================"
 
 # Verificar herramienta pg_dump
 if ! command -v pg_dump &> /dev/null; then
-  echo "⚠️ Advertencia: 'pg_dump' no se encontró en el PATH actual."
-  echo "Asegúrate de tener PostgreSQL instalado o sus herramientas cliente en PATH."
-  echo "Intentando ejecutar pg_dump..."
+  # Intentar buscar en rutas comunes de Windows si estamos en WSL
+  WIN_PG_DUMP=$(find "/mnt/c/Program Files/PostgreSQL" -name "pg_dump.exe" 2>/dev/null | head -n 1 || true)
+  if [ -n "${WIN_PG_DUMP}" ]; then
+    PG_DUMP_CMD="${WIN_PG_DUMP}"
+  else
+    echo "========================================================"
+    echo "❌ Error: 'pg_dump' no está instalado en este entorno."
+    echo "========================================================"
+    echo "Como tu base de datos está en Neon Cloud, tu máquina local"
+    echo "necesita el cliente de PostgreSQL para ejecutar el volcado."
+    echo ""
+    echo "👉 Para solucionarlo, ejecuta este comando en tu terminal:"
+    echo "   sudo apt update && sudo apt install -y postgresql-client"
+    echo ""
+    echo "O si prefieres instalarlo en Windows nativo:"
+    echo "   winget install PostgreSQL.PostgreSQL"
+    echo "========================================================"
+    exit 1
+  fi
+else
+  PG_DUMP_CMD="pg_dump"
 fi
 
 # Ejecutar pg_dump limpio con opciones recomendadas para migraciones/restauración segura
-pg_dump "${DB_URI}" \
+"${PG_DUMP_CMD}" "${DB_URI}" \
   --clean \
   --if-exists \
   --no-owner \
