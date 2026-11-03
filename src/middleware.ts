@@ -5,9 +5,20 @@ export default withAuth(
   function middleware(req) {
     const token = req.nextauth.token;
     const pathname = req.nextUrl.pathname;
+    const hasError = req.nextUrl.searchParams.has("error");
 
-    // Si ya tiene sesión activa y navega a /login o /register, redirige según su rol
+    // Si ya tiene sesión activa y navega a /login o /register
     if (pathname === "/login" || pathname === "/register") {
+      // Si llega con parámetro de error (ej: AccessDenied),
+      // forzamos la eliminación de cookies de sesión para que empiece limpio
+      if (hasError) {
+        const response = NextResponse.next();
+        response.cookies.set("next-auth.session-token", "", { maxAge: 0, path: "/" });
+        response.cookies.set("__Secure-next-auth.session-token", "", { maxAge: 0, path: "/" });
+        return response;
+      }
+
+      // Si tiene token válido y entra normalmente a login/register, redirigir a su panel correspondiente
       if (token) {
         const dest = token.role === "ADMIN" ? "/admin" : "/";
         return NextResponse.redirect(new URL(dest, req.url));
@@ -15,13 +26,16 @@ export default withAuth(
       return NextResponse.next();
     }
 
-    // Si intenta acceder a /admin y NO es ADMIN, redirige al login con alerta
+    // Si intenta acceder a /admin y NO es ADMIN, redirige al login con alerta y borra sesión
     if (pathname.startsWith("/admin")) {
       if (token?.role !== "ADMIN") {
         const url = new URL("/login", req.url);
         url.searchParams.set("callbackUrl", "/admin");
         url.searchParams.set("error", "AccessDenied");
-        return NextResponse.redirect(url);
+        const response = NextResponse.redirect(url);
+        response.cookies.set("next-auth.session-token", "", { maxAge: 0, path: "/" });
+        response.cookies.set("__Secure-next-auth.session-token", "", { maxAge: 0, path: "/" });
+        return response;
       }
     }
 

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
-import { signIn } from "next-auth/react";
+import { signIn, signOut } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Lock,
@@ -32,6 +32,8 @@ function LoginForm() {
   useEffect(() => {
     if (urlError === "AccessDenied") {
       setError("No tienes permisos de administrador.");
+      // Forzar el cierre de sesión en el cliente para vaciar SessionProvider y limpiar Navbar
+      signOut({ redirect: false });
     } else if (urlError === "CredentialsSignin") {
       setError("Credenciales inválidas. Por favor verifica tus datos.");
     } else if (urlError) {
@@ -133,12 +135,11 @@ function LoginForm() {
     setLoading(true);
     setError(null);
 
-    const isAdmin =
-      email.toLowerCase().trim() === "admin@actionfitness.com" ||
-      email.toLowerCase().trim().includes("admin");
+    // Solo abrimos el modal de PIN anticipadamente si es la cuenta de admin principal configurada.
+    // Todos los demás usuarios pasan por autenticación y, solo si en la BD tienen rol ADMIN, el servidor exigirá el PIN.
+    const isKnownAdmin = email.toLowerCase().trim() === "admin@actionfitness.com";
 
-    // Si el usuario ingresa con usuario de admin, abrir el modal de verificación de PIN
-    if (isAdmin) {
+    if (isKnownAdmin) {
       setLoading(false);
       handleOpenAdminModal();
       return;
