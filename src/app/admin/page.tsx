@@ -36,7 +36,7 @@ import EditWorkLogModal from "@/components/EditWorkLogModal";
 import EmployeeProfile360Modal from "@/components/EmployeeProfile360Modal";
 import ExecutiveAnalyticsDashboard from "@/components/ExecutiveAnalyticsDashboard";
 import { useToast } from "@/components/ToastProvider";
-import { UserCheck, Upload, MapPin, Pencil, Trash2, Eye } from "lucide-react";
+import { UserCheck, Upload, MapPin, Pencil, Trash2, Eye, BarChart3 } from "lucide-react";
 
 interface EmployeeMetric {
   employee: {
@@ -124,6 +124,7 @@ export default function AdminPage() {
   const [data, setData] = useState<EmployeeMetric[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [expandedEmployeeId, setExpandedEmployeeId] = useState<string | null>(null);
+  const [showAnalytics, setShowAnalytics] = useState<boolean>(false);
 
   // Modal de Perfil 360 del colaborador
   const [selectedEmployee, setSelectedEmployee] = useState<any | null>(null);
@@ -425,6 +426,31 @@ export default function AdminPage() {
   const totalHorasExtrasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalOvertimeHours || 0), 0);
   const totalHorasFestivasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalHolidayHours || 0), 0);
 
+  const divisorPeriodo = selectedPeriod === "ALL" ? 1 : 2;
+  const totalBasicoEstimado = displayData.reduce(
+    (acc, item) => acc + Math.round((item?.employee?.baseSalary || 0) / divisorPeriodo),
+    0
+  );
+  const totalNominaEstimada = totalBasicoEstimado + totalNominaMes;
+  const activeEmployeesCount = displayData.filter((i) => i?.employee?.isActive !== false).length;
+
+  const periodOptions = useMemo(() => {
+    const options: Array<{ value: string; label: string }> = [];
+    const yearList = [2027, 2026, 2025];
+    for (const y of yearList) {
+      for (let m = 12; m >= 1; m--) {
+        const monthObj = MONTHS.find((item) => item.value === m);
+        const mLabel = monthObj ? monthObj.label : `Mes ${m}`;
+        options.push(
+          { value: `${y}-${m}-Q1`, label: `${mLabel} ${y} • 1ª Quincena (01-15)` },
+          { value: `${y}-${m}-Q2`, label: `${mLabel} ${y} • 2ª Quincena (16-Fin)` },
+          { value: `${y}-${m}-ALL`, label: `${mLabel} ${y} • Mes Completo` }
+        );
+      }
+    }
+    return options;
+  }, []);
+
   const getRoleBadge = (role: string) => {
     switch (role) {
       case "COACH_PRO":
@@ -444,7 +470,7 @@ export default function AdminPage() {
     <main className="bg-slate-50 min-h-screen py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Barra Superior de Control y Exportación */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center gap-3">
             <Link
               href="/"
@@ -454,33 +480,18 @@ export default function AdminPage() {
               <ArrowLeft className="w-5 h-5" />
             </Link>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-black text-slate-900 tracking-tight">
-                  Gestión de Nómina y Turnos
-                </h1>
-                {currentPeriodStatus?.status === "PAGADA" ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white shadow-xs">
-                    ✅ Pagada
-                  </span>
-                ) : currentPeriodStatus?.status === "CERRADA" ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-600 text-white shadow-xs">
-                    🔴 Cerrada
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white shadow-xs">
-                    🟢 En Curso
-                  </span>
-                )}
-              </div>
+              <h1 className="text-xl font-black text-slate-900 tracking-tight">
+                Nómina y Turnos
+              </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                {locationLabel} • Período {monthLabel} {selectedYear}
+                {locationLabel} • {monthLabel}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Barra de Búsqueda por Nombre o Cédula */}
-            <div className="relative flex items-center bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all w-full sm:w-64 md:w-72">
+            <div className="relative flex items-center bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all w-full sm:w-60 md:w-64">
               <Search className="w-4 h-4 text-slate-400 shrink-0 mr-1.5" />
               <input
                 type="text"
@@ -501,81 +512,46 @@ export default function AdminPage() {
               )}
             </div>
 
+            {/* Selector Compacto Unificado de Período (Mes + Año + Quincena) */}
+            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
+              <Calendar className="w-4 h-4 text-amber-500 ml-1.5 shrink-0" />
+              <select
+                value={`${selectedYear}-${selectedMonth}-${selectedPeriod}`}
+                onChange={(e) => {
+                  const parts = e.target.value.split("-");
+                  if (parts.length === 3) {
+                    setSelectedYear(Number(parts[0]));
+                    setSelectedMonth(Number(parts[1]));
+                    setSelectedPeriod(parts[2] as "ALL" | "Q1" | "Q2");
+                  }
+                }}
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                {periodOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Filtro Multi-Sede Barranquilla */}
             <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
-              <MapPin className="w-4 h-4 text-amber-500 ml-1.5" />
+              <MapPin className="w-4 h-4 text-slate-400 ml-1.5 shrink-0" />
               <select
                 value={selectedLocationId}
                 onChange={(e) => {
                   setSelectedLocationId(e.target.value);
                   setLoading(true);
                 }}
-                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer max-w-[160px] truncate"
               >
-                <option value="ALL">Todas las Sedes (Barranquilla)</option>
+                <option value="ALL">Todas las Sedes</option>
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
-                    {loc.name} (C.C. {loc.costCenterCode})
+                    {loc.name}
                   </option>
                 ))}
-              </select>
-            </div>
-
-            {/* Selectores de Período */}
-            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
-              <Calendar className="w-4 h-4 text-slate-400 ml-1.5" />
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
-              >
-                {MONTHS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-
-              <span className="text-slate-300">|</span>
-
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
-              >
-                {YEARS.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Selector de Rol (Fase 1: COACH y COACH_PRO) */}
-            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
-              <Briefcase className="w-4 h-4 text-slate-400 ml-1.5" />
-              <select
-                value={selectedRole}
-                onChange={(e) => setSelectedRole(e.target.value)}
-                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">Todos los Roles Activos</option>
-                <option value="COACH">COACH</option>
-                <option value="COACH_PRO">COACH PRO</option>
-              </select>
-            </div>
-
-            {/* Selector de Quincena (1, 2 o Mes Completo) */}
-            <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-300">
-              <Clock className="w-4 h-4 text-slate-400 ml-1.5" />
-              <select
-                value={selectedPeriod}
-                onChange={(e) => setSelectedPeriod(e.target.value as "ALL" | "Q1" | "Q2")}
-                className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">Mes Completo</option>
-                <option value="Q1">Quincena 1 (01 al 15)</option>
-                <option value="Q2">Quincena 2 (16 al Fin)</option>
               </select>
             </div>
 
@@ -583,7 +559,7 @@ export default function AdminPage() {
             <a
               href={`/api/export?month=${selectedMonth}&year=${selectedYear}&locationId=${selectedLocationId}&period=${selectedPeriod}`}
               download
-              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>Descargar Excel</span>
@@ -592,271 +568,249 @@ export default function AdminPage() {
             {/* Botón Descargar PDF */}
             <button
               onClick={handleDownloadPDF}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition-all cursor-pointer"
+              title="Descargar PDF consolidado"
             >
-              <FileText className="w-4 h-4" />
-              <span>Descargar PDF</span>
+              <FileText className="w-4 h-4 text-slate-500" />
+              <span className="hidden sm:inline">PDF</span>
             </button>
 
             {/* Botón Carga Masiva Excel */}
             <button
               onClick={() => setIsBulkUploadOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer"
+              title="Importar turnos masivamente desde Excel"
             >
-              <Upload className="w-4 h-4" />
-              <span>Carga Masiva Excel</span>
+              <Upload className="w-4 h-4 text-slate-950" />
+              <span className="hidden sm:inline">Carga Masiva</span>
             </button>
           </div>
         </div>
 
-        {/* Banner de Auditoría ERP y Bloqueo de Quincena */}
+        {/* Franja Delgada de Estado de Cierre ERP */}
         <div
-          className={`p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all shadow-xs ${
+          className={`px-4 py-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all text-xs ${
             currentPeriodStatus?.status === "PAGADA"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-950"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-950"
               : currentPeriodStatus?.status === "CERRADA"
-              ? "bg-amber-500/10 border-amber-500/30 text-amber-950"
-              : "bg-blue-500/10 border-blue-500/20 text-slate-900"
+              ? "bg-amber-50 border-amber-200 text-amber-950"
+              : "bg-blue-50 border-blue-200 text-slate-800"
           }`}
         >
-          <div className="flex items-center gap-3.5">
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold shrink-0 ${
-                currentPeriodStatus?.status === "PAGADA"
-                  ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-                  : currentPeriodStatus?.status === "CERRADA"
-                  ? "bg-amber-600 text-white shadow-md shadow-amber-600/20"
-                  : "bg-blue-600 text-white shadow-md shadow-blue-600/20"
-              }`}
-            >
-              {currentPeriodStatus?.status === "PAGADA" ? (
-                <CheckCircle2 className="w-5 h-5" />
-              ) : currentPeriodStatus?.status === "CERRADA" ? (
-                <Lock className="w-5 h-5" />
-              ) : (
-                <Unlock className="w-5 h-5" />
-              )}
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-extrabold text-sm text-slate-900">
-                  Control de Cierre ERP: {selectedPeriod === "ALL" ? `Mes Completo (${activePeriodCodeType})` : selectedPeriod === "Q1" ? "Quincena 1 (01 al 15)" : "Quincena 2 (16 al Fin)"} ({monthLabel})
-                </span>
-                {currentPeriodStatus?.status === "PAGADA" ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-600 text-white shadow-xs">
-                    <span className="w-2 h-2 rounded-full bg-emerald-200" />
-                    ✅ Pagada (Inmutable)
-                  </span>
-                ) : currentPeriodStatus?.status === "CERRADA" ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-600 text-white shadow-xs">
-                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                    🔴 CERRADA (Pendiente de Pago)
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-600 text-white shadow-xs">
-                    <span className="w-2 h-2 rounded-full bg-blue-200 animate-pulse" />
-                    🟢 EN CURSO (Abierta para edición)
-                  </span>
-                )}
-                <span className="text-[11px] font-mono px-2 py-0.5 bg-slate-200/80 text-slate-700 rounded font-bold">
-                  {currentPeriodStatus?.periodCode || `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${activePeriodCodeType}`}
-                </span>
-              </div>
+          <div className="flex items-center gap-2.5">
+            {currentPeriodStatus?.status === "PAGADA" ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : currentPeriodStatus?.status === "CERRADA" ? (
+              <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+            ) : (
+              <Unlock className="w-4 h-4 text-blue-600 shrink-0" />
+            )}
 
-              {/* Registro de Auditoría */}
-              <div className="text-xs mt-1">
-                {currentPeriodStatus?.status === "PAGADA" ? (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-emerald-950">
-                    <span className="font-semibold">
-                      🔒 Quincena pagada e inmutable contablemente. API y turnos blindados contra cualquier modificación (403 Forbidden).
-                    </span>
-                    {currentPeriodStatus.paidByEmail && (
-                      <span className="bg-white/80 border border-emerald-300 px-2 py-0.5 rounded text-[11px] font-bold text-emerald-800">
-                        💳 Pagado por: {currentPeriodStatus.paidByEmail}
-                      </span>
-                    )}
-                    {currentPeriodStatus.paidAt && (
-                      <span className="bg-white/80 border border-emerald-300 px-2 py-0.5 rounded text-[11px] font-bold text-emerald-800">
-                        📅 Fecha Pago: {new Date(currentPeriodStatus.paidAt).toLocaleString("es-CO", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </span>
-                    )}
-                    {currentPeriodStatus.closedByEmail && (
-                      <span className="bg-white/80 border border-emerald-300 px-2 py-0.5 rounded text-[11px] font-medium text-emerald-800">
-                        🔒 Cerrado por: {currentPeriodStatus.closedByEmail}
-                      </span>
-                    )}
-                  </div>
-                ) : currentPeriodStatus?.status === "CERRADA" ? (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-amber-950">
-                    <span className="font-semibold">
-                      🔒 Período bloqueado. No se permite crear, editar o eliminar turnos (403 Forbidden).
-                    </span>
-                    <span className="bg-white/80 border border-amber-300 px-2 py-0.5 rounded text-[11px] font-bold text-amber-800">
-                      👤 Auditor: {currentPeriodStatus.closedByEmail || "Gerente"}
-                    </span>
-                    {currentPeriodStatus.closedAt && (
-                      <span className="bg-white/80 border border-amber-300 px-2 py-0.5 rounded text-[11px] font-bold text-amber-800">
-                        📅 Fecha: {new Date(currentPeriodStatus.closedAt).toLocaleString("es-CO", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </span>
-                    )}
-                    {currentPeriodStatus.reopenedByEmail && (
-                      <span className="bg-white/80 border border-amber-300 px-2 py-0.5 rounded text-[11px] font-bold text-amber-800">
-                        🔄 Reabierto previamente por: {currentPeriodStatus.reopenedByEmail}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-slate-700 flex flex-wrap items-center gap-2">
-                    <span>
-                      Los colaboradores y coordinadores pueden registrar y modificar turnos.
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Para congelar la liquidación contable definitiva, presiona &quot;Cerrar Quincena&quot;.
-                    </span>
-                    {currentPeriodStatus?.reopenedByEmail && (
-                      <span className="bg-white/80 border border-blue-200 px-2 py-0.5 rounded text-[11px] font-bold text-blue-800">
-                        🔄 Última reapertura: {currentPeriodStatus.reopenedByEmail}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-900">
+                Estado Quincena:
+              </span>
+              {currentPeriodStatus?.status === "PAGADA" ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-black bg-emerald-600 text-white shadow-2xs">
+                  ✅ Pagada (Inmutable)
+                </span>
+              ) : currentPeriodStatus?.status === "CERRADA" ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-black bg-amber-600 text-white shadow-2xs">
+                  🔴 Cerrada (Pendiente de Pago)
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-black bg-blue-600 text-white shadow-2xs">
+                  🟢 En Curso (Abierta)
+                </span>
+              )}
+
+              <span className="text-[11px] text-slate-500 font-mono font-bold">
+                ({currentPeriodStatus?.periodCode || `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${activePeriodCodeType}`})
+              </span>
+
+              {currentPeriodStatus?.closedByEmail && (
+                <span className="text-[11px] text-slate-600 hidden md:inline">
+                  • Auditor: <span className="font-semibold">{currentPeriodStatus.closedByEmail}</span>
+                </span>
+              )}
+              {currentPeriodStatus?.paidByEmail && (
+                <span className="text-[11px] text-emerald-800 hidden md:inline">
+                  • Pagado por: <span className="font-semibold">{currentPeriodStatus.paidByEmail}</span>
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Botones de Acción de Cierre / Reapertura / Pago */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0 self-end md:self-center">
-            {selectedPeriod === "ALL" && (
-              <div className="flex items-center gap-1.5 text-xs mr-2">
-                <button
-                  type="button"
-                  onClick={() => periodStatusQ1?.status !== "PAGADA" && handleToggleClosePeriod("Q1")}
-                  disabled={isPeriodActionLoading || periodStatusQ1?.status === "PAGADA"}
-                  className={`px-2.5 py-1.5 rounded-lg font-bold border transition-all text-[11px] ${
-                    periodStatusQ1?.status === "PAGADA"
-                      ? "bg-emerald-100 text-emerald-800 border-emerald-300 cursor-not-allowed"
-                      : periodStatusQ1?.status === "CERRADA"
-                      ? "bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200 cursor-pointer"
-                      : "bg-blue-50 text-blue-800 border-blue-300 hover:bg-blue-100 cursor-pointer"
-                  }`}
-                  title={periodStatusQ1?.status === "PAGADA" ? "Q1 Pagada e inmutable" : "Cambiar estado de Quincena 1"}
-                >
-                  Q1: {periodStatusQ1?.status === "PAGADA" ? "✅ Pagada" : periodStatusQ1?.status === "CERRADA" ? "🔴 Cerrada" : "🟢 Abierta"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => periodStatusQ2?.status !== "PAGADA" && handleToggleClosePeriod("Q2")}
-                  disabled={isPeriodActionLoading || periodStatusQ2?.status === "PAGADA"}
-                  className={`px-2.5 py-1.5 rounded-lg font-bold border transition-all text-[11px] ${
-                    periodStatusQ2?.status === "PAGADA"
-                      ? "bg-emerald-100 text-emerald-800 border-emerald-300 cursor-not-allowed"
-                      : periodStatusQ2?.status === "CERRADA"
-                      ? "bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200 cursor-pointer"
-                      : "bg-blue-50 text-blue-800 border-blue-300 hover:bg-blue-100 cursor-pointer"
-                  }`}
-                  title={periodStatusQ2?.status === "PAGADA" ? "Q2 Pagada e inmutable" : "Cambiar estado de Quincena 2"}
-                >
-                  Q2: {periodStatusQ2?.status === "PAGADA" ? "✅ Pagada" : periodStatusQ2?.status === "CERRADA" ? "🔴 Cerrada" : "🟢 Abierta"}
-                </button>
-              </div>
-            )}
-
+          {/* Acciones de Cierre / Reapertura / Pago */}
+          <div className="flex items-center gap-2 shrink-0">
             {currentPeriodStatus?.status === "PAGADA" ? (
-              <span
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-100 text-emerald-800 rounded-xl text-xs font-black border border-emerald-300 cursor-not-allowed shadow-xs"
-                title="Una quincena pagada es inmutable y no se puede reabrir"
-              >
-                <Lock className="w-4 h-4 text-emerald-700" />
-                <span>Inmutable (Pagada)</span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-800 bg-white/80 border border-emerald-300 rounded-lg">
+                <Lock className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Inmutable</span>
               </span>
             ) : currentPeriodStatus?.status === "CERRADA" ? (
               <>
                 <button
                   onClick={() => handleMarkAsPaidAdmin()}
                   disabled={isPeriodActionLoading}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs"
                   title="Marcar nómina como PAGADA e inmutable para contabilidad"
                 >
-                  <CheckCircle className="w-4 h-4 text-white" />
-                  <span>{isPeriodActionLoading ? "Procesando..." : `Marcar como Pagada (${activePeriodCodeType})`}</span>
+                  {isPeriodActionLoading ? "Procesando..." : `Marcar Pagada (${activePeriodCodeType})`}
                 </button>
-
                 <button
                   onClick={() => handleToggleClosePeriod()}
                   disabled={isPeriodActionLoading}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-black bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-all cursor-pointer shadow-xs"
+                  className="px-3 py-1 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                  title="Reabrir quincena para permitir modificaciones"
                 >
-                  <Unlock className="w-4 h-4 text-amber-700" />
-                  <span>{isPeriodActionLoading ? "Procesando..." : `Reabrir Quincena (${activePeriodCodeType})`}</span>
+                  {isPeriodActionLoading ? "Procesando..." : `Reabrir (${activePeriodCodeType})`}
                 </button>
               </>
             ) : (
               <button
                 onClick={() => handleToggleClosePeriod()}
                 disabled={isPeriodActionLoading}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-red-600/30 transition-all cursor-pointer"
+                className="px-3 py-1 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                title="Cerrar y bloquear quincena"
               >
-                <Lock className="w-4 h-4 text-white" />
-                <span>{isPeriodActionLoading ? "Procesando..." : `Cerrar Quincena (${activePeriodCodeType})`}</span>
+                {isPeriodActionLoading ? "Procesando..." : `Cerrar Quincena (${activePeriodCodeType})`}
               </button>
             )}
           </div>
         </div>
 
-        {/* Pestañas de Navegación Gerencial */}
-        <div className="flex flex-wrap border-b border-slate-200 gap-2 bg-white px-5 py-2.5 rounded-xl border shadow-xs">
-          <button
-            onClick={() => setActiveView("NOMINA_QUINCENAL")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeView === "NOMINA_QUINCENAL"
-                ? "bg-slate-900 text-amber-400 font-extrabold shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            }`}
-          >
-            <ReceiptText className="w-4 h-4" />
-            <span>Generar Nómina Quincenal (Toda la Empresa)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveView("CONSOLIDADO_MENSUAL")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeView === "CONSOLIDADO_MENSUAL"
-                ? "bg-slate-900 text-amber-400 font-extrabold shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            }`}
-          >
-            <Briefcase className="w-4 h-4" />
-            <span>Trabajo Suplementario y Turnos (Mensual)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveView("SOLICITUDES_PENDIENTES")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeView === "SOLICITUDES_PENDIENTES"
-                ? "bg-slate-900 text-amber-400 font-extrabold shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            }`}
-          >
-            <UserCheck className="w-4 h-4" />
-            <span>Solicitudes Pendientes</span>
-            {pendingCount > 0 && (
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-extrabold ${
-                  activeView === "SOLICITUDES_PENDIENTES"
-                    ? "bg-amber-400 text-slate-950"
-                    : "bg-amber-500 text-white"
-                }`}
-              >
-                {pendingCount}
+        {/* 3 Tarjetas Ejecutivas Minimalistas (KPIs Consolidados) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Tarjeta 1: NÓMINA TOTAL */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Nómina Total
               </span>
-            )}
-          </button>
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <DollarSign className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <p className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+                ${totalNominaEstimada.toLocaleString("es-CO")}
+                <span className="text-xs text-slate-400 font-sans font-semibold ml-1.5">COP</span>
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Básico: ${totalBasicoEstimado.toLocaleString("es-CO")} • Suplementario: ${totalNominaMes.toLocaleString("es-CO")}
+              </p>
+            </div>
+          </div>
+
+          {/* Tarjeta 2: COLABORADORES ACTIVOS */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Colaboradores Activos
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <p className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+                {activeEmployeesCount}
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                {displayData.length} colaboradores en nómina este período
+              </p>
+            </div>
+          </div>
+
+          {/* Tarjeta 3: SOLICITUDES PENDIENTES */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Solicitudes Pendientes
+              </span>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${pendingCount > 0 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
+                <UserCheck className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <p className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+                {pendingCount}
+              </p>
+              {pendingCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveView("SOLICITUDES_PENDIENTES")}
+                  className="mt-1 text-xs font-bold text-amber-600 hover:text-amber-700 hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  Revisar solicitudes ({pendingCount}) →
+                </button>
+              ) : (
+                <p className="text-xs text-emerald-600 font-semibold mt-1">
+                  ✓ Al día • Sin pendientes
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Barra de Navegación y Botón de Analíticas */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setActiveView("CONSOLIDADO_MENSUAL")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                activeView === "CONSOLIDADO_MENSUAL"
+                  ? "bg-slate-900 text-amber-400 font-extrabold shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              }`}
+            >
+              <Briefcase className="w-3.5 h-3.5 inline mr-1.5" />
+              <span>Trabajo Suplementario y Turnos</span>
+            </button>
+
+            <button
+              onClick={() => setActiveView("NOMINA_QUINCENAL")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                activeView === "NOMINA_QUINCENAL"
+                  ? "bg-slate-900 text-amber-400 font-extrabold shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              }`}
+            >
+              <ReceiptText className="w-3.5 h-3.5 inline mr-1.5" />
+              <span>Nómina Quincenal</span>
+            </button>
+
+            <button
+              onClick={() => setActiveView("SOLICITUDES_PENDIENTES")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeView === "SOLICITUDES_PENDIENTES"
+                  ? "bg-slate-900 text-amber-400 font-extrabold shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Solicitudes</span>
+              {pendingCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black bg-amber-500 text-slate-950">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Botón Colapsable de Gráficas Recharts */}
+          {activeView === "CONSOLIDADO_MENSUAL" && (
+            <button
+              type="button"
+              onClick={() => setShowAnalytics(!showAnalytics)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold border border-slate-300 transition-all cursor-pointer self-start sm:self-center"
+            >
+              <BarChart3 className="w-4 h-4 text-amber-500" />
+              <span>{showAnalytics ? "Ocultar Analíticas Detalladas" : "Ver Analíticas Detalladas"}</span>
+              {showAnalytics ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          )}
         </div>
 
         {activeView === "NOMINA_QUINCENAL" ? (
@@ -874,13 +828,18 @@ export default function AdminPage() {
           />
         ) : (
           <>
-            {/* Panel de Analítica y KPIs Directivos con Recharts */}
-            <ExecutiveAnalyticsDashboard
-              data={displayData}
-              locations={locations}
-              monthLabel={monthLabel}
-              selectedPeriod={selectedPeriod}
-            />
+            {/* Panel de Analítica Colapsable con Recharts */}
+            {showAnalytics && (
+              <div className="animate-in fade-in duration-300">
+                <ExecutiveAnalyticsDashboard
+                  data={displayData}
+                  locations={locations}
+                  monthLabel={monthLabel}
+                  selectedPeriod={selectedPeriod}
+                  showOnlyCharts={true}
+                />
+              </div>
+            )}
 
         {/* Tabla Consolidada por Empleado */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
