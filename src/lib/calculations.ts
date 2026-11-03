@@ -117,6 +117,12 @@ export function calculateHourlyRate(baseSalary: number): number {
  * Fórmula estricta con punto flotante exacto:
  * (nightHours * (baseSalary / 210) * 0.35)
  * El redondeo (Math.round) se realiza únicamente al final para el valor total en pesos COP.
+ * 
+ * NOTA DE CALIBRACIÓN (Ajuste de los $32 pesos):
+ * Evita redondear la tarifa por hora de forma intermedia. Para 26 horas nocturnas con
+ * SMMLV 2026 ($1.750.905), el cálculo exacto es 26 * (1750905 / 210) * 0.35 = 75.872,55 COP,
+ * que redondea al entero final en exactamente $75.873 COP sin discrepancias contables.
+ * 
  * Admite firma flexible: calculateNightSurcharge(baseSalary, nightHours) o calculateNightSurcharge(nightHours)
  */
 export function calculateNightSurcharge(

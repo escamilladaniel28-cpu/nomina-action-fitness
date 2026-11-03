@@ -64,8 +64,11 @@ Para ejecutar el proyecto, necesitas crear un archivo `.env` basado en esta tabl
 
 | Variable | Descripción | Dónde obtenerla |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | Cadena de conexión a PostgreSQL. | En el panel de [Neon.tech](https://neon.tech), sección "Connection Details". Formato: `postgresql://user:pass@host/db` |
-| `JWT_SECRET` *(opcional)* | Semilla para firmar tokens de sesión (si aplica autenticación). | Generar con `openssl rand -base64 32` |
+| `DATABASE_URL` | Cadena de conexión agrupada a PostgreSQL (Pooler / Transaction mode). | En el panel de [Neon.tech](https://neon.tech) o [Supabase](https://supabase.com). Formato: `postgresql://user:pass@host:6543/db?pgbouncer=true` |
+| `DIRECT_URL` | Cadena de conexión directa a PostgreSQL (Session mode, puerto 5432). Requerida por Prisma para migraciones y `db push`. | En el panel de Neon/Supabase ("Direct connection"). Formato: `postgresql://user:pass@host:5432/db` |
+| `NEXTAUTH_SECRET` | Clave secreta para firmar y verificar tokens de sesión JWT en NextAuth. | Generar en consola con `openssl rand -base64 32` |
+| `NEXTAUTH_URL` | URL canónica de despliegue de la aplicación. | `http://localhost:3000` en desarrollo o la URL de producción (ej. `https://nomina-action-fitness.vercel.app`) |
+| `NEXT_PUBLIC_ADMIN_PIN` *(opcional)* | PIN de seguridad predeterminado para el acceso 2FA de Administrador. | Por defecto `2828` |
 
 ---
 
@@ -95,20 +98,40 @@ Para ejecutar el proyecto, necesitas crear un archivo `.env` basado en esta tabl
 
 ## 🧪 Pruebas de Calidad (QA) y Scripts
 
-El proyecto cuenta con un script de validación (`test_all_payslips.ts`) que simula 11 escenarios reales de liquidación para asegurar que la matemática no se rompa al hacer cambios en el código.
+El proyecto cuenta con una suite completa de pruebas automatizadas con **Vitest** (`src/lib/__tests__/calculations.test.ts`) que simula 11 escenarios y volantes de pago reales de la empresa, verificando la coincidencia matemática al centavo ($0 pesos de diferencia) y el ajuste exacto de recargo nocturno de 26h ($75.873 COP).
 
-*   `npm run dev`: Servidor en modo desarrollo.
-*   `npm run build`: Compila el proyecto para producción (valida TypeScript).
-*   `npx tsx test_all_payslips.ts`: Ejecuta la suite de pruebas (espera un resultado de 11/11 volantes con $0 pesos de diferencia).
+*   `npm run test`: Ejecuta la suite de pruebas unitarias y de integración con Vitest.
+*   `npm run dev`: Servidor en modo desarrollo con recarga rápida.
+*   `npm run build`: Compila el proyecto para producción y valida tipos TypeScript.
+*   `npm run db:reset-demo`: Resetea turnos y colaboradores demo post-presentación gerencial.
+
+---
+
+## 👥 Acceso y Roles: Portal de Colaboradores y Gerencia
+
+A diferencia de modelos rígidos centralizados, la plataforma incorpora **acceso para empleados y administradores**:
+
+*   **Portal de Colaboradores (Empleados / Coaches):**
+    *   **Inicio de sesión personal:** Ingreso mediante correo institucional o número de cédula de ciudadanía.
+    *   **Registro de turnos:** Formulario interactivo con previsualización matemática en tiempo real de devengados según horarios y festivos.
+    *   **Desprendibles de pago:** Consulta y descarga directa de su comprobante de pago quincenal oficial en PDF ("Ver Mi Desprendible").
+    *   **Gestión de credenciales:** Opción de cambiar su contraseña personal.
+    *   **Registro público (`/register`):** Nuevos empleados pueden solicitar cuenta, la cual queda en estado `PENDING` hasta ser aprobada y asignada a una sede por la Gerencia.
+    *   **Aislamiento de seguridad:** Los empleados únicamente pueden ver y registrar turnos vinculados a su propio `employeeId`.
+
+*   **Portal Gerencial (Modo Administrador):**
+    *   **Doble factor (PIN 2FA):** Acceso protegido mediante contraseña y PIN numérico de 4 dígitos.
+    *   **Consolidado mensual y quincenal:** Supervisión de todas las sedes de Barranquilla (Viva, Plaza Campestre, Altos Prado, Calle 77).
+    *   **Cierres contables inmutables:** Flujo de estados `EN_CURSO` → `CERRADA` → `PAGADA`.
+    *   **Importación masiva y exportación:** Carga de empleados en Excel y generación de planillas multi-pestaña.
 
 ---
 
 ## ⚠️ Fuera del Alcance (Por decisión de diseño)
 
 Para mantener el MVP ágil y enfocado en el core financiero, las siguientes funcionalidades se dejaron fuera de esta iteración:
-*   **Integración con APIs bancarias:** El pago real a los empleados se hace por fuera; el sistema solo genera el desprendible y el archivo de dispersión.
-*   **Módulo de ausentismo complejo (vacaciones/incapacidades prolongadas):** Actualmente se ingresan como novedades manuales, pero no hay un flujo de aprobación de RRHH automatizado.
-*   **Autenticación de empleados:** Los empleados no entran al sistema; es un modelo B2B donde solo la Gerencia y administradores operan la plataforma.
+*   **Integración con dispersión bancaria directa:** El pago real se ejecuta mediante el reporte contable y archivo plano para el banco; no se conecta vía API bancaria directa en esta fase.
+*   **Módulo de ausentismo complejo:** Las incapacidades y licencias se registran como novedades directas sobre el IBC sin flujo multinivel de aprobación médica.
 
 ---
 
