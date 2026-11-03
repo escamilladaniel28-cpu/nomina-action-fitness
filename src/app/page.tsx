@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Employee, WorkLog } from "@/types/payroll";
 import WorkLogForm from "@/components/WorkLogForm";
@@ -8,10 +9,11 @@ import WorkLogTable from "@/components/WorkLogTable";
 import NewEmployeeModal from "@/components/NewEmployeeModal";
 import PaySlipModal from "@/components/PaySlipModal";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
-import { UserPlus, Users, Clock, DollarSign, ReceiptText, ShieldAlert, KeyRound } from "lucide-react";
+import { UserPlus, Users, Clock, DollarSign, ReceiptText, ShieldAlert, KeyRound, Loader2 } from "lucide-react";
 
 export default function Home() {
-  const { data: session } = useSession();
+  const router = useRouter();
+  const { data: session, status } = useSession();
   const user = session?.user;
   const isAdmin = user?.role === "ADMIN";
 
@@ -21,6 +23,15 @@ export default function Home() {
   const [isEmployeeModalOpen, setIsEmployeeModalOpen] = useState(false);
   const [isMyPaySlipOpen, setIsMyPaySlipOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+
+  // Redirección inmediata si el usuario no está autenticado
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      setEmployees([]);
+      setLogs([]);
+      router.replace("/login");
+    }
+  }, [status, router]);
 
   const fetchEmployees = async () => {
     try {
@@ -53,16 +64,33 @@ export default function Home() {
   };
 
   useEffect(() => {
-    if (session) {
+    if (status === "authenticated" && session) {
       loadData();
+    } else if (status === "unauthenticated") {
+      setEmployees([]);
+      setLogs([]);
     }
-  }, [session]);
+  }, [status, session]);
+
+  // Si la sesión está cargando o no está autenticada, mostrar pantalla de carga limpia sin revelar datos
+  if (status === "loading" || status === "unauthenticated") {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-4">
+        <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-slate-800 text-center space-y-3 animate-in fade-in">
+          <Loader2 className="w-8 h-8 text-amber-500 animate-spin mx-auto" />
+          <p className="text-xs font-bold text-slate-700">Verificando sesión activa...</p>
+        </div>
+      </div>
+    );
+  }
 
   const totalNomina = logs.reduce((acc, log) => acc + log.totalPayment, 0);
   const totalHoras = logs.reduce((acc, log) => acc + log.hoursWorked, 0);
 
-  // Perfil del empleado actual si está logueado como EMPLOYEE
-  const myEmployeeProfile = employees.find((e) => e.id === user?.employeeId) || employees[0] || null;
+  // Perfil del empleado actual de forma segura (sin fallbacks inseguros a otros empleados)
+  const myEmployeeProfile = user?.employeeId
+    ? employees.find((e) => e.id === user.employeeId) || null
+    : null;
 
   return (
     <main className="bg-slate-50 min-h-screen py-4 sm:py-8">

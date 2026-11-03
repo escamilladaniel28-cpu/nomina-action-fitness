@@ -39,6 +39,15 @@ export default withAuth(
       }
     }
 
+    // Protección estricta de rutas: si no hay token en cualquier ruta privada (incluyendo la raíz /), redirigir inmediatamente a /login
+    if (!token) {
+      const url = new URL("/login", req.url);
+      if (pathname !== "/") {
+        url.searchParams.set("callbackUrl", pathname);
+      }
+      return NextResponse.redirect(url);
+    }
+
     return NextResponse.next();
   },
   {
@@ -65,6 +74,8 @@ export default withAuth(
 
 export const config = {
   matcher: [
+    "/",
+    "/admin/:path*",
     /*
      * Aplica a todas las rutas excepto api internas, recursos estáticos y favicon
      */
