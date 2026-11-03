@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -187,14 +187,19 @@ export default function AdminPage() {
     }
   }, [status, session, router]);
 
+  const activeRequestRef = useRef<number>(0);
+
   const fetchConsolidatedData = async () => {
     setLoading(true);
+    const requestId = Date.now();
+    activeRequestRef.current = requestId;
+
     try {
       const locParam = selectedLocationId && selectedLocationId !== "ALL" ? `&locationId=${selectedLocationId}` : "";
       const roleParam = selectedRole && selectedRole !== "ALL" ? `&role=${selectedRole}` : "";
       const periodParam = `&period=${selectedPeriod}`;
       const res = await fetch(
-        `/api/admin/consolidated?year=${selectedYear}&month=${selectedMonth}${locParam}${roleParam}${periodParam}&_t=${Date.now()}`,
+        `/api/admin/consolidated?year=${selectedYear}&month=${selectedMonth}${locParam}${roleParam}${periodParam}&_t=${requestId}`,
         { cache: "no-store" }
       );
       if (res.status === 401 || res.status === 403) {
@@ -202,13 +207,24 @@ export default function AdminPage() {
         return;
       }
       const json = await res.json();
+
+      // Descartar si llegó una petición más reciente para evitar sobreescritura de estado
+      if (activeRequestRef.current !== requestId) return;
+
       if (json && Array.isArray(json.consolidated)) {
         setData(json.consolidated);
+      } else {
+        setData([]);
       }
     } catch (err) {
       console.error("Error al cargar consolidado:", err);
+      if (activeRequestRef.current === requestId) {
+        setData([]);
+      }
     } finally {
-      setLoading(false);
+      if (activeRequestRef.current === requestId) {
+        setLoading(false);
+      }
     }
   };
 
@@ -257,28 +273,13 @@ export default function AdminPage() {
     generatePayrollPDF(flattenedWorkLogs as any, monthLabel, locationLabel);
   };
 
-  const filteredData = data.filter((item) => {
-    if (selectedRole !== "ALL" && item.employee.role !== selectedRole) {
-      return false;
-    }
-    if (selectedLocationId !== "ALL") {
-      const isBaseLoc =
-        item.employee.locationId === selectedLocationId ||
-        item.employee.location?.id === selectedLocationId;
-      const hasShiftsInLoc = item.workLogs?.some(
-        (l: any) =>
-          l.locationId === selectedLocationId ||
-          l.location?.id === selectedLocationId
-      );
-      if (!isBaseLoc && !hasShiftsInLoc) return false;
-    }
-    return true;
-  });
+  // La tabla y métricas muestran estrictamente lo que devuelve el backend
+  const displayData = data;
 
-  const totalNominaMes = filteredData.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
-  const totalHorasMes = filteredData.reduce((acc, item) => acc + item.metrics.totalHoursWorked, 0);
-  const totalHorasExtrasMes = filteredData.reduce((acc, item) => acc + item.metrics.totalOvertimeHours, 0);
-  const totalHorasFestivasMes = filteredData.reduce((acc, item) => acc + item.metrics.totalHolidayHours, 0);
+  const totalNominaMes = displayData.reduce((acc, item) => acc + item.metrics.totalPayment, 0);
+  const totalHorasMes = displayData.reduce((acc, item) => acc + item.metrics.totalHoursWorked, 0);
+  const totalHorasExtrasMes = displayData.reduce((acc, item) => acc + item.metrics.totalOvertimeHours, 0);
+  const totalHorasFestivasMes = displayData.reduce((acc, item) => acc + item.metrics.totalHolidayHours, 0);
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -329,7 +330,10 @@ export default function AdminPage() {
               <MapPin className="w-4 h-4 text-amber-500 ml-1.5" />
               <select
                 value={selectedLocationId}
-                onChange={(e) => setSelectedLocationId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedLocationId(e.target.value);
+                  setLoading(true);
+                }}
                 className="bg-transparent px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
               >
                 <option value="ALL">Todas las Sedes (Barranquilla)</option>
@@ -499,7 +503,7 @@ export default function AdminPage() {
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Personal</p>
-              <p className="text-3xl font-black text-slate-900 mt-1">{filteredData.length}</p>
+              <p className="text-3xl font-black text-slate-900 mt-1">{displayData.length}</p>
               <p className="text-[11px] text-slate-400 mt-0.5">Empleados evaluados</p>
             </div>
             <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -566,7 +570,7 @@ export default function AdminPage() {
             <div className="p-12 text-center text-xs text-slate-400">
               Cargando consolidado del personal...
             </div>
-          ) : filteredData.length === 0 ? (
+          ) : displayData.length === 0 ? (
             <div className="p-12 text-center text-xs text-slate-400">
               No hay empleados con el filtro seleccionado en la base de datos.
             </div>
@@ -589,7 +593,7 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {filteredData.map((item) => {
+                  {displayData.map((item) => {
                     const isExpanded = expandedEmployeeId === item.employee.id;
                     return (
                       <React.Fragment key={item.employee.id}>
@@ -902,25 +906,8 @@ export default function AdminPage() {
         <EditEmployeeModal
           isOpen={Boolean(editingEmployee)}
           onClose={() => setEditingEmployee(null)}
-          onSuccess={async (updatedEmp?: any) => {
+          onSuccess={async () => {
             setEditingEmployee(null);
-            if (updatedEmp) {
-              setData((prevData) =>
-                prevData.map((item) =>
-                  item.employee.id === updatedEmp.id
-                    ? {
-                        ...item,
-                        employee: {
-                          ...item.employee,
-                          ...updatedEmp,
-                          location: updatedEmp.location || item.employee.location,
-                          email: updatedEmp.user?.email || updatedEmp.email || item.employee.email,
-                        },
-                      }
-                    : item
-                )
-              );
-            }
             await fetchConsolidatedData();
             fetchPendingCount();
             router.refresh();

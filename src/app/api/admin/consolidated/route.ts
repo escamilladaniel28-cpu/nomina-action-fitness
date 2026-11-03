@@ -20,9 +20,12 @@ export async function GET(request: Request) {
     const now = new Date();
     const year = parseInt(searchParams.get("year") || String(now.getFullYear()), 10);
     const month = parseInt(searchParams.get("month") || String(now.getMonth() + 1), 10); // 1-12
-    const locationId = searchParams.get("locationId");
-    const role = searchParams.get("role");
+    const rawLocationId = searchParams.get("locationId");
+    const rawRole = searchParams.get("role");
     const period = searchParams.get("period") || "ALL"; // "ALL" (mes completo), "Q1", "Q2"
+
+    const locationId = rawLocationId?.trim();
+    const role = rawRole?.trim();
 
     // Rango de fechas según el período (Mes completo, Q1: 1-15, Q2: 16-fin)
     const isQ1 = period === "Q1";
@@ -35,7 +38,7 @@ export async function GET(request: Request) {
 
     // Resolver ID real de la sede si se envía nombre o UUID
     let targetLocId: string | null = null;
-    if (locationId && locationId !== "ALL") {
+    if (locationId && locationId !== "ALL" && locationId !== "") {
       const foundLoc = await prisma.location.findFirst({
         where: {
           OR: [
@@ -59,7 +62,7 @@ export async function GET(request: Request) {
     }
 
     const employeeWhere: any = {};
-    if (role && role !== "ALL") {
+    if (role && role !== "ALL" && role !== "") {
       employeeWhere.role = role;
     }
 
