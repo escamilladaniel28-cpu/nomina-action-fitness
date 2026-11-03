@@ -29,10 +29,11 @@ export interface PaySlipData {
     nightHoursFormatted?: string; // ej. "37h 20m"
     dayHoursFormatted?: string;   // ej. "145h 20m"
     transportAllowance: number; // Auxilio Transporte (No salarial)
+    transportDays?: number;     // Días liquidados de auxilio de transporte
     auxilioMonta?: number;      // Auxilio de Monta (No salarial)
     completarTurno?: number;    // Completar Turno en COP (No salarial)
     completarTurnoHours?: string | number; // Horas registradas para constancia (ej. 15)
-    disabilityPay: number;      // Incapacidades
+    disabilityPay: number;      // Incapacidades (Suma a IBC)
     bonuses?: number;           // Compatibilidad
     totalEarnings: number;      // Total Devengado
   };
@@ -41,6 +42,7 @@ export interface PaySlipData {
     pensionContribution: number; // AFP 4%
     otherDeductions: number;     // Otras Deducciones
     totalDeductions: number;     // Total Deducido
+    ibcBase?: number;            // Base IBC (Salud y Pensión)
   };
   netPay: number; // Total Devengado - Total Deducciones
 }
@@ -147,9 +149,14 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
   ];
 
   if (data.earnings.transportAllowance > 0) {
+    const daysLabel = data.earnings.transportDays
+      ? `${data.earnings.transportDays} días`
+      : data.period.type === "MES_COMPLETO"
+      ? "30 días"
+      : "15 días";
     earningsItems.push([
       "Auxilio de Transporte",
-      "Legal",
+      daysLabel,
       `$${data.earnings.transportAllowance.toLocaleString("es-CO")}`,
     ]);
   }
@@ -186,8 +193,8 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
 
   if (data.earnings.disabilityPay > 0) {
     earningsItems.push([
-      "Incapacidades / Permisos",
-      "Período",
+      "Incapacidades",
+      "Suma a IBC",
       `$${data.earnings.disabilityPay.toLocaleString("es-CO")}`,
     ]);
   }
@@ -228,7 +235,13 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
     head: [
       [
         { content: "DEVENGADOS", colSpan: 3, styles: { halign: "center", fillColor: [16, 185, 129] } },
-        { content: "DEDUCCIONES", colSpan: 3, styles: { halign: "center", fillColor: [239, 68, 68] } },
+        {
+          content: data.deductions.ibcBase
+            ? `DEDUCCIONES (Base IBC: $${data.deductions.ibcBase.toLocaleString("es-CO")})`
+            : "DEDUCCIONES",
+          colSpan: 3,
+          styles: { halign: "center", fillColor: [239, 68, 68] },
+        },
       ],
       ["Concepto", "Base/Cant", "Valor (COP)", "Concepto", "Porcentaje", "Valor (COP)"],
     ],

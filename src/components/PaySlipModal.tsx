@@ -13,6 +13,7 @@ import {
   Clock,
   Sparkles,
   Info,
+  HeartPulse,
 } from "lucide-react";
 import { generateActionFitnessPaySlipPDF, PaySlipData } from "@/lib/payslip-pdf";
 import { splitDayAndNightMinutes } from "@/lib/calculations";
@@ -165,16 +166,25 @@ export default function PaySlipModal({
   );
 
   // =========================================================================
-  // REGLA LEGAL 2026: CÁLCULO 100% AUTOMÁTICO DE AUXILIO DE TRANSPORTE
-  // Sin input manual para evitar errores humanos de la Gerente:
-  // - Si baseSalary <= $3.501.810: $249.095 (Mes Completo) o $124.548 (Quincenal)
-  // - Si baseSalary > $3.501.810: $0 (Supera los 2 SMMLV)
+  // REGLA LEGAL 2026: AUXILIO DE TRANSPORTE PRORRATEADO POR DÍAS EFECTIVOS
+  // Tarifa diaria: $8,303.17 ($249.095 mensual / 30 días base CST).
+  // Por defecto: 15 días en quincena ($124.548) o 30 días en mes ($249.095).
+  // La Gerente puede ajustar los días en caso de faltas, licencias o incapacidades.
   // =========================================================================
+  const VALOR_DIA_TRANSPORTE = 8303.17;
   const isEntitledToTransport = employee.baseSalary <= LIMITE_AUXILIO_TRANSPORTE;
+
+  const defaultTransportDays = periodType === "MES_COMPLETO" ? "30" : "15";
+  const [transportDaysInput, setTransportDaysInput] = useState<string>(defaultTransportDays);
+
+  // Sincronizar días cuando cambia el período seleccionado
+  useEffect(() => {
+    setTransportDaysInput(periodType === "MES_COMPLETO" ? "30" : "15");
+  }, [periodType]);
+
+  const transportDays = Math.max(0, parseInt(transportDaysInput, 10) || 0);
   const transportAllowance = isEntitledToTransport
-    ? periodType === "MES_COMPLETO"
-      ? AUXILIO_TRANSPORTE_MENSUAL // $249.095
-      : AUXILIO_TRANSPORTE_QUINCENAL // $124.548
+    ? Math.round(transportDays * VALOR_DIA_TRANSPORTE)
     : 0;
 
   // Inputs manuales gerenciales
@@ -222,10 +232,10 @@ export default function PaySlipModal({
 
   // =========================================================================
   // BASE DE CÁLCULO DE DEDUCCIONES (IBC):
-  // Estrictamente: Básico + Total de Recargos / Horas Extras.
-  // El Auxilio de Transporte, el Auxilio de Monta y Completar Turno NO generan deducción.
+  // Estrictamente: Básico + Recargos Nocturnos + Extras + Incapacidades.
+  // El Auxilio de Transporte, el Auxilio de Monta y Completar Turno quedan excluidos del IBC.
   // =========================================================================
-  const ibcBase = Math.max(0, basicNum + supplementaryNum);
+  const ibcBase = Math.max(0, basicNum + supplementaryNum + disabilityNum);
 
   // Deducciones legales de ley: 4% EPS y 4% AFP sobre el IBC
   const healthContribution = Math.round(ibcBase * 0.04);
@@ -291,6 +301,7 @@ export default function PaySlipModal({
         dayHoursFormatted:
           shiftMetrics.totalDayMin > 0 ? shiftMetrics.formattedDayDuration : undefined,
         transportAllowance: transportNum,
+        transportDays: transportDays,
         auxilioMonta: auxilioMontaNum,
         completarTurno: completarTurnoNum,
         completarTurnoHours: completarTurnoHours,
@@ -302,6 +313,7 @@ export default function PaySlipModal({
         pensionContribution,
         otherDeductions: otherDeductionsNum,
         totalDeductions,
+        ibcBase,
       },
       netPay,
     };
@@ -455,13 +467,13 @@ export default function PaySlipModal({
                 </div>
 
                 {/* ======================================================= */}
-                {/* AUXILIO DE TRANSPORTE 100% AUTOMÁTICO (SIN INPUT MANUAL) */}
+                {/* AUXILIO DE TRANSPORTE PRORRATEADO POR DÍAS (2026)        */}
                 {/* ======================================================= */}
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
                       <Bus className="w-3.5 h-3.5 text-blue-600" />
-                      Auxilio de Transporte (Automático 2026)
+                      Auxilio de Transporte (Prorrateado)
                     </label>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">
                       Excluido de IBC
@@ -469,25 +481,41 @@ export default function PaySlipModal({
                   </div>
 
                   {isEntitledToTransport ? (
-                    <div className="p-2.5 bg-white border border-emerald-200 rounded-lg flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-bold text-emerald-800 block">
-                          Aplica Ley 15 de 1959
-                        </span>
-                        <span className="text-[10px] text-slate-500">
-                          {periodType === "MES_COMPLETO"
-                            ? "Mes Completo: Tarifa fijada $249.095"
-                            : "Quincenal: Tarifa fijada $124.548"}
-                        </span>
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-3 items-center">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-600 block mb-1">
+                            Días de Transporte:
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="number"
+                              min="0"
+                              max="31"
+                              step="1"
+                              value={transportDaysInput}
+                              onChange={(e) => setTransportDaysInput(e.target.value)}
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              placeholder="15"
+                            />
+                            <span className="absolute right-2.5 top-1.5 text-[10px] text-slate-400 font-medium">
+                              días
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-right bg-white p-2 border border-emerald-200 rounded-lg">
+                          <span className="text-[10px] text-slate-500 block">
+                            ${VALOR_DIA_TRANSPORTE.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/d x {transportDays}d
+                          </span>
+                          <span className="text-sm font-black font-mono text-emerald-700">
+                            ${transportAllowance.toLocaleString("es-CO")} COP
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <span className="text-sm font-black font-mono text-emerald-700">
-                          ${transportAllowance.toLocaleString("es-CO")} COP
-                        </span>
-                        <span className="text-[10px] text-emerald-600 font-semibold block">
-                          Inyectado automáticamente
-                        </span>
-                      </div>
+                      <p className="text-[10px] text-slate-500 leading-tight">
+                        Tarifa legal: $8,303.17/día ($249.095/30). En caso de faltas o incapacidades, ajuste los días a liquidar.
+                      </p>
                     </div>
                   ) : (
                     <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 space-y-1">
@@ -600,23 +628,32 @@ export default function PaySlipModal({
                   </p>
                 </div>
 
-                {/* Incapacidades / Permisos */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Incapacidades / Permisos (Manual)
-                  </label>
+                {/* Incapacidades */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                      <HeartPulse className="w-3.5 h-3.5 text-rose-600" />
+                      Incapacidades (Manual)
+                    </label>
+                    <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
+                      Suma a Base IBC
+                    </span>
+                  </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">$</span>
                     <input
                       type="number"
                       min="0"
-                      step="5000"
+                      step="1000"
                       value={disabilityPay}
                       onChange={(e) => setDisabilityPay(e.target.value)}
-                      className="w-full pl-6 pr-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold"
+                      className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
                       placeholder="0"
                     />
                   </div>
+                  <p className="text-[10px] text-slate-400 leading-tight">
+                    Suma a los Devengados y cotiza Seguridad Social (Salud 4% y Pensión 4%).
+                  </p>
                 </div>
 
                 {/* Subtotal Devengado */}
@@ -650,7 +687,8 @@ export default function PaySlipModal({
                       </span>
                     </div>
                     <p className="text-[10px] text-amber-800 leading-relaxed">
-                      Fórmula legal: Básico (${basicNum.toLocaleString("es-CO")}) + Recargos (${supplementaryNum.toLocaleString("es-CO")}). Excluye Transporte, Monta y Completar Turno.
+                      Fórmula legal: Básico (${basicNum.toLocaleString("es-CO")}) + Recargos/Extras (${supplementaryNum.toLocaleString("es-CO")})
+                      {disabilityNum > 0 ? ` + Incapacidades ($${disabilityNum.toLocaleString("es-CO")})` : ""}. Excluye Transporte, Monta y Completar Turno.
                     </p>
                   </div>
 
