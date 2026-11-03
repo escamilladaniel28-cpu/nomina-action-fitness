@@ -30,9 +30,12 @@ export interface PaySlipData {
     dayHoursFormatted?: string;   // ej. "145h 20m"
     transportAllowance: number; // Auxilio Transporte (No salarial)
     transportDays?: number;     // Días liquidados de auxilio de transporte
+    mobilityAllowance?: number; // Auxilio de Movilidad (No salarial / Excluido IBC)
+    holidayPay?: number;        // DOMINICAL/FESTI (1.90x / Suma a IBC)
+    holidayHours?: number;      // Horas Dominical/Festi
     auxilioMonta?: number;      // Auxilio de Monta (No salarial)
     completarTurno?: number;    // Completar Turno en COP (No salarial)
-    completarTurnoHours?: string | number; // Horas registradas para constancia (ej. 15)
+    completarTurnoHours?: string | number; // Horas registradas para constancia (ej. 15.00)
     disabilityPay: number;      // Incapacidades (Suma a IBC)
     bonuses?: number;           // Compatibilidad
     totalEarnings: number;      // Total Devengado
@@ -148,6 +151,17 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
     ],
   ];
 
+  if (data.earnings.holidayPay && data.earnings.holidayPay > 0) {
+    const holidayHoursText = data.earnings.holidayHours
+      ? `${data.earnings.holidayHours} hrs`
+      : "1.90x";
+    earningsItems.push([
+      "DOMINICAL/FESTI",
+      holidayHoursText,
+      `$${data.earnings.holidayPay.toLocaleString("es-CO")}`,
+    ]);
+  }
+
   if (data.earnings.transportAllowance > 0) {
     const daysLabel = data.earnings.transportDays
       ? `${data.earnings.transportDays} días`
@@ -161,6 +175,26 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
     ]);
   }
 
+  if (data.earnings.mobilityAllowance && data.earnings.mobilityAllowance > 0) {
+    earningsItems.push([
+      "Auxilio de Movilidad",
+      "No salarial",
+      `$${data.earnings.mobilityAllowance.toLocaleString("es-CO")}`,
+    ]);
+  }
+
+  // Regla Real Action Fitness: Siempre incluir fila COMPLETAR TURNO (por defecto "15.00" y "$0.00")
+  const ctHoursVal = parseFloat(String(data.earnings.completarTurnoHours ?? "")) || 15;
+  const ctHoursLabel = Number.isInteger(ctHoursVal) ? `${ctHoursVal}.00` : ctHoursVal.toFixed(2);
+  const ctVal = data.earnings.completarTurno || 0;
+  const ctValLabel = ctVal > 0 ? `$${ctVal.toLocaleString("es-CO")}` : "$0.00";
+
+  earningsItems.push([
+    "COMPLETAR TURNO",
+    ctHoursLabel,
+    ctValLabel,
+  ]);
+
   if (data.earnings.auxilioMonta && data.earnings.auxilioMonta > 0) {
     earningsItems.push([
       "Auxilio de Monta",
@@ -172,22 +206,6 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
       "Auxilio de Monta / Bonificación",
       "No prestacional",
       `$${data.earnings.bonuses.toLocaleString("es-CO")}`,
-    ]);
-  }
-
-  const hasCompletarTurno =
-    (data.earnings.completarTurnoHours && Number(data.earnings.completarTurnoHours) > 0) ||
-    (data.earnings.completarTurno !== undefined && data.earnings.completarTurno > 0);
-
-  if (hasCompletarTurno) {
-    const hoursLabel = data.earnings.completarTurnoHours
-      ? `${data.earnings.completarTurnoHours} horas`
-      : "Ajuste";
-    const val = data.earnings.completarTurno || 0;
-    earningsItems.push([
-      "Completar Turno",
-      hoursLabel,
-      `$${val.toLocaleString("es-CO")}`,
     ]);
   }
 

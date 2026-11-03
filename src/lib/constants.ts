@@ -175,9 +175,8 @@ export const COLOMBIAN_HOLIDAYS_2025_2026: ColombianHoliday[] = [
 /**
  * Función que detecta si una fecha es festivo oficial en Colombia o día domingo/sábado.
  * IMPORTANTE (Regla Operativa Action Fitness):
- * - Los domingos se pagan como día normal (tarifa ordinaria 1.00x).
- * - Devuelve isHoliday: false si es domingo (a menos que coincida con un festivo oficial).
- * - Únicamente los festivos oficiales generan recargo festivo (isHoliday: true, 1.90x).
+ * - Los domingos y festivos oficiales se liquidan con recargo dominical/festivo (1.90x).
+ * - Devuelve isHoliday: true si es festivo oficial o domingo.
  */
 export function isColombianHolidayOrSunday(dateInput: string | Date): {
   isHoliday: boolean;
@@ -221,14 +220,14 @@ export function isColombianHolidayOrSunday(dateInput: string | Date): {
     };
   }
 
-  // Si es Domingo ordinario: Action Fitness lo paga a tarifa normal (sin recargo festivo)
+  // Si es Domingo: Recargo Dominical (1.90x)
   if (isSunday) {
     return {
-      isHoliday: false,
+      isHoliday: true,
       isSunday: true,
       isSaturday: false,
-      holidayName: "Domingo (Tarifa Normal)",
-      description: "Día Domingo (Tarifa ordinaria Action Fitness 1.00x)",
+      holidayName: "Domingo (Recargo Dominical)",
+      description: "Día Domingo (Recargo Dominical 1.90x)",
     };
   }
 

@@ -14,13 +14,16 @@ import {
   Sparkles,
   Info,
   HeartPulse,
+  Car,
+  CalendarCheck,
 } from "lucide-react";
 import { generateActionFitnessPaySlipPDF, PaySlipData } from "@/lib/payslip-pdf";
-import { splitDayAndNightMinutes } from "@/lib/calculations";
+import { splitDayAndNightMinutes, calculateShiftWithTimes } from "@/lib/calculations";
 import {
   LIMITE_AUXILIO_TRANSPORTE,
   AUXILIO_TRANSPORTE_MENSUAL,
   AUXILIO_TRANSPORTE_QUINCENAL,
+  isColombianHolidayOrSunday,
 } from "@/lib/constants";
 
 interface PaySlipModalProps {
@@ -99,14 +102,50 @@ export default function PaySlipModal({
     });
   }, [workLogs, periodType]);
 
-  // Desglose de horas diurnas y nocturnas del período
+  // Helper para identificar si un turno cae en domingo o festivo oficial
+  const isDominicalOrHoliday = (log: (typeof workLogs)[0]) => {
+    if (log.isHoliday) return true;
+    const check = isColombianHolidayOrSunday(log.date);
+    return check.isHoliday || check.isSunday;
+  };
+
+  // 1. CÁLCULO AUTOMÁTICO DE DOMINICALES Y FESTIVOS (Tarifa legal 1.90x)
+  const holidayMetrics = useMemo(() => {
+    let holidayMin = 0;
+    let holidayPay = 0;
+
+    filteredLogs.forEach((log) => {
+      if (isDominicalOrHoliday(log) && log.startTime1 && log.endTime1 && log.shiftType !== "DESCANSO") {
+        const calc = calculateShiftWithTimes(
+          employee.baseSalary,
+          log.startTime1,
+          log.endTime1,
+          log.startTime2,
+          log.endTime2,
+          true // Forzar recargo dominical/festivo 1.90x
+        );
+        holidayMin += calc.totalMinutes;
+        holidayPay += calc.totalPayment;
+      }
+    });
+
+    const holidayHours = Math.round((holidayMin / 60) * 100) / 100;
+    return {
+      holidayMin,
+      holidayHours,
+      holidayPay: Math.round(holidayPay),
+    };
+  }, [filteredLogs, employee.baseSalary]);
+
+  // 2. Desglose de horas diurnas y nocturnas ordinarias (Días hábiles de lunes a sábado)
   const shiftMetrics = useMemo(() => {
     let totalDayMin = 0;
     let totalNightMin = 0;
     let totalOtMin = 0;
 
     filteredLogs.forEach((log) => {
-      if (log.startTime1 && log.endTime1) {
+      // Excluimos dominicales y festivos porque se liquidan aparte en DOMINICAL/FESTI
+      if (!isDominicalOrHoliday(log) && log.startTime1 && log.endTime1 && log.shiftType !== "DESCANSO") {
         const b1 = splitDayAndNightMinutes(log.startTime1, log.endTime1);
         const b2 =
           log.startTime2 && log.endTime2
@@ -151,19 +190,24 @@ export default function PaySlipModal({
     };
   }, [filteredLogs, hourlyRate]);
 
-  // Turnos / Horas del período
+  // Turnos / Horas totales del período
   const supplementaryHours = filteredLogs.reduce((acc, l) => acc + l.hoursWorked, 0);
-  const rawWorkLogsPay = filteredLogs.reduce((acc, l) => acc + l.totalPayment, 0);
 
-  // Para empleados con básico fijo (>0), lo suplementario a devengar son los recargos nocturnos y horas extras ($108.945 para Milton)
+  // Para empleados con básico fijo (>0), lo suplementario ordinario son recargos nocturnos y horas extras
   const autoSupplementaryPay =
-    employee.baseSalary > 0 && shiftMetrics.totalNightMin > 0
+    employee.baseSalary > 0
       ? shiftMetrics.totalSupplementary
-      : rawWorkLogsPay;
+      : filteredLogs
+          .filter((l) => !isDominicalOrHoliday(l))
+          .reduce((acc, l) => acc + l.totalPayment, 0);
 
   const [supplementaryPayInput, setSupplementaryPayInput] = useState<string>(
     String(autoSupplementaryPay)
   );
+
+  // Concepto DOMINICAL/FESTI (1.90x)
+  const [holidayPayInput, setHolidayPayInput] = useState<string>(String(holidayMetrics.holidayPay));
+  const [holidayHoursInput, setHolidayHoursInput] = useState<string>(String(holidayMetrics.holidayHours));
 
   // =========================================================================
   // REGLA LEGAL 2026: AUXILIO DE TRANSPORTE PRORRATEADO POR DÍAS EFECTIVOS
@@ -187,9 +231,21 @@ export default function PaySlipModal({
     ? Math.round(transportDays * VALOR_DIA_TRANSPORTE)
     : 0;
 
+  // =========================================================================
+  // REGLA 2026: AUXILIO DE MOVILIDAD (No salarial / Excluido de IBC)
+  // Por defecto: $119,278 para quincenas o $238,556 para mes completo.
+  // =========================================================================
+  const defaultMobility = periodType === "MES_COMPLETO" ? "238556" : "119278";
+  const [mobilityAllowanceInput, setMobilityAllowanceInput] = useState<string>(defaultMobility);
+
+  // Sincronizar movilidad cuando cambia el período
+  useEffect(() => {
+    setMobilityAllowanceInput(periodType === "MES_COMPLETO" ? "238556" : "119278");
+  }, [periodType]);
+
   // Inputs manuales gerenciales
   const [auxilioMonta, setAuxilioMonta] = useState<string>("0");
-  const [completarTurnoHours, setCompletarTurnoHours] = useState<string>("0");
+  const [completarTurnoHours, setCompletarTurnoHours] = useState<string>("15");
   const [completarTurnoValue, setCompletarTurnoValue] = useState<string>("0");
   const [disabilityPay, setDisabilityPay] = useState<string>("0");
   const [otherDeductions, setOtherDeductions] = useState<string>("0");
@@ -210,32 +266,43 @@ export default function PaySlipModal({
     setSupplementaryPayInput(String(autoSupplementaryPay));
   }, [autoSupplementaryPay]);
 
+  // Sincronizar dominicales/festivos cuando cambian los logs
+  useEffect(() => {
+    setHolidayPayInput(String(holidayMetrics.holidayPay));
+    setHolidayHoursInput(String(holidayMetrics.holidayHours));
+  }, [holidayMetrics.holidayPay, holidayMetrics.holidayHours]);
+
   if (!isOpen) return null;
 
   // Valores numéricos parseados y redondeados a enteros para consistencia contable exacta
   const basicNum = Math.round(parseFloat(basicSalaryInput) || 0);
   const supplementaryNum = Math.round(parseFloat(supplementaryPayInput) || 0);
+  const holidayPayNum = Math.round(parseFloat(holidayPayInput) || 0);
+  const holidayHoursNum = Math.round((parseFloat(holidayHoursInput) || 0) * 100) / 100;
   const transportNum = Math.round(transportAllowance || 0);
+  const mobilityNum = Math.round(parseFloat(mobilityAllowanceInput) || 0);
   const auxilioMontaNum = Math.round(parseFloat(auxilioMonta) || 0);
   const completarTurnoNum = Math.round(parseFloat(completarTurnoValue) || 0);
   const disabilityNum = Math.round(parseFloat(disabilityPay) || 0);
   const otherDeductionsNum = Math.round(parseFloat(otherDeductions) || 0);
 
-  // Total Devengado: Suma de los valores enteros de cada concepto
+  // Total Devengado: Suma de todos los conceptos de ingresos
   const totalEarnings =
     basicNum +
     supplementaryNum +
+    holidayPayNum +
     transportNum +
+    mobilityNum +
     auxilioMontaNum +
     completarTurnoNum +
     disabilityNum;
 
   // =========================================================================
-  // BASE DE CÁLCULO DE DEDUCCIONES (IBC):
-  // Estrictamente: Básico + Recargos Nocturnos + Extras + Incapacidades.
-  // El Auxilio de Transporte, el Auxilio de Monta y Completar Turno quedan excluidos del IBC.
+  // BASE DE CÁLCULO DE DEDUCCIONES (IBC) DEFINITIVA:
+  // Estrictamente: Básico + Recargos Nocturnos + Horas Extras + Dominicales/Festivos + Incapacidades.
+  // El Auxilio de Transporte y el Auxilio de Movilidad quedan TOTALMENTE EXCLUIDOS (igual que Monta y Completar Turno).
   // =========================================================================
-  const ibcBase = Math.max(0, basicNum + supplementaryNum + disabilityNum);
+  const ibcBase = Math.max(0, basicNum + supplementaryNum + holidayPayNum + disabilityNum);
 
   // Deducciones legales de ley: 4% EPS y 4% AFP sobre el IBC
   const healthContribution = Math.round(ibcBase * 0.04);
@@ -300,11 +367,14 @@ export default function PaySlipModal({
           shiftMetrics.totalNightMin > 0 ? shiftMetrics.formattedNightDuration : undefined,
         dayHoursFormatted:
           shiftMetrics.totalDayMin > 0 ? shiftMetrics.formattedDayDuration : undefined,
+        holidayPay: holidayPayNum,
+        holidayHours: holidayHoursNum,
         transportAllowance: transportNum,
         transportDays: transportDays,
+        mobilityAllowance: mobilityNum,
         auxilioMonta: auxilioMontaNum,
         completarTurno: completarTurnoNum,
-        completarTurnoHours: completarTurnoHours,
+        completarTurnoHours: completarTurnoHours || "15.00",
         disabilityPay: disabilityNum,
         totalEarnings,
       },
@@ -443,10 +513,10 @@ export default function PaySlipModal({
                       <label className="font-bold text-slate-800">
                         {shiftMetrics.totalNightMin > 0
                           ? `Recargo Nocturno Ordinario (${shiftMetrics.formattedNightDuration})`
-                          : "Turnos / Recargos / Horas Extras"}
+                          : "Recargos Nocturnos / Horas Extras"}
                       </label>
                       <p className="text-[10px] text-slate-500 font-medium">
-                        {Math.round(supplementaryHours * 100) / 100}h totales ({shiftMetrics.formattedDayDuration} diurnas + {shiftMetrics.formattedNightDuration} nocturnas)
+                        {Math.round(supplementaryHours * 100) / 100}h totales ({shiftMetrics.formattedDayDuration} diurnas + {shiftMetrics.formattedNightDuration} nocturnas en días hábiles)
                       </p>
                     </div>
                     <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
@@ -463,6 +533,57 @@ export default function PaySlipModal({
                       onChange={(e) => setSupplementaryPayInput(e.target.value)}
                       className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
+                  </div>
+                </div>
+
+                {/* DOMINICAL / FESTI (1.90x) */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <label className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <CalendarCheck className="w-3.5 h-3.5 text-amber-600" />
+                        DOMINICAL / FESTI (1.90x)
+                      </label>
+                      <p className="text-[10px] text-slate-500 font-medium">
+                        {holidayMetrics.holidayHours} hrs registradas en domingos o festivos
+                      </p>
+                    </div>
+                    <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
+                      Base IBC
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-600 block mb-1">
+                        Horas dominicales:
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        value={holidayHoursInput}
+                        onChange={(e) => setHolidayHoursInput(e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        placeholder="0"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-600 block mb-1">
+                        Valor liquidado:
+                      </span>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1000"
+                          value={holidayPayInput}
+                          onChange={(e) => setHolidayPayInput(e.target.value)}
+                          className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-amber-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          placeholder="0"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -535,6 +656,34 @@ export default function PaySlipModal({
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* AUXILIO DE MOVILIDAD */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                      <Car className="w-3.5 h-3.5 text-blue-600" />
+                      Auxilio de Movilidad
+                    </label>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">
+                      Excluido de IBC
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">$</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={mobilityAllowanceInput}
+                      onChange={(e) => setMobilityAllowanceInput(e.target.value)}
+                      className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      placeholder={periodType === "MES_COMPLETO" ? "238556" : "119278"}
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Sugerido: ${periodType === "MES_COMPLETO" ? "238,556 (Mes)" : "119,278 (Quincena)"} COP. No salarial ni prestacional.
+                  </p>
                 </div>
 
                 {/* Auxilio de Monta (Manual - Depende de Contrato) */}
@@ -622,8 +771,7 @@ export default function PaySlipModal({
                   <p className="text-[10px] text-slate-400 leading-relaxed flex items-center gap-1">
                     <Info className="w-3 h-3 shrink-0 text-slate-400" />
                     <span>
-                      Si el valor es <strong>$0</strong>, saldrá en el PDF como constancia (ej.{" "}
-                      <em>&quot;{completarTurnoHours || 0} horas - $0&quot;</em>) sin alterar el pago neto.
+                      Por defecto se imprime como <strong>COMPLETAR TURNO 15.00 $0.00</strong> en el comprobante cuando no se ingrese un valor.
                     </span>
                   </p>
                 </div>
@@ -688,7 +836,9 @@ export default function PaySlipModal({
                     </div>
                     <p className="text-[10px] text-amber-800 leading-relaxed">
                       Fórmula legal: Básico (${basicNum.toLocaleString("es-CO")}) + Recargos/Extras (${supplementaryNum.toLocaleString("es-CO")})
-                      {disabilityNum > 0 ? ` + Incapacidades ($${disabilityNum.toLocaleString("es-CO")})` : ""}. Excluye Transporte, Monta y Completar Turno.
+                      {holidayPayNum > 0 ? ` + Dominical/Festi ($${holidayPayNum.toLocaleString("es-CO")})` : ""}
+                      {disabilityNum > 0 ? ` + Incapacidades ($${disabilityNum.toLocaleString("es-CO")})` : ""}.
+                      Transporte y Movilidad quedan totalmente excluidos.
                     </p>
                   </div>
 
