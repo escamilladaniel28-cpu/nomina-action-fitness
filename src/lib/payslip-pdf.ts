@@ -26,7 +26,9 @@ export interface PaySlipData {
     basicSalary: number;     // Básico Quincenal o Mensual
     supplementaryPay: number; // Turnos / Horas extras y recargos
     supplementaryHours: number;
-    nightHoursFormatted?: string; // ej. "37h 20m"
+    nightHours?: number; // Horas de recargo nocturno (ej. 26)
+    nightSurchargePay?: number; // Valor liquidado recargo nocturno (ej. 75873)
+    nightHoursFormatted?: string; // ej. "26 hrs" o "37h 20m"
     dayHoursFormatted?: string;   // ej. "145h 20m"
     transportAllowance: number; // Auxilio Transporte (No salarial)
     transportDays?: number;     // Días liquidados de auxilio de transporte
@@ -143,11 +145,13 @@ export function generateActionFitnessPaySlipPDF(data: PaySlipData) {
       `$${data.earnings.basicSalary.toLocaleString("es-CO")}`,
     ],
     [
-      data.earnings.nightHoursFormatted
-        ? `Recargo Nocturno Ordinario (${data.earnings.nightHoursFormatted})`
-        : `Turnos / Horas Suplementarias (${data.earnings.supplementaryHours}h)`,
-      data.earnings.nightHoursFormatted || `${data.earnings.supplementaryHours} hrs`,
-      `$${data.earnings.supplementaryPay.toLocaleString("es-CO")}`,
+      "Recargo Nocturno Ordinario (35%)",
+      data.earnings.nightHours !== undefined && data.earnings.nightHours > 0
+        ? `${data.earnings.nightHours} hrs`
+        : data.earnings.nightHoursFormatted
+        ? data.earnings.nightHoursFormatted
+        : `${data.earnings.supplementaryHours} hrs`,
+      `$${(data.earnings.nightSurchargePay ?? data.earnings.supplementaryPay).toLocaleString("es-CO")}`,
     ],
   ];
 

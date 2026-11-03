@@ -18,7 +18,11 @@ import {
   CalendarCheck,
 } from "lucide-react";
 import { generateActionFitnessPaySlipPDF, PaySlipData } from "@/lib/payslip-pdf";
-import { splitDayAndNightMinutes, calculateShiftWithTimes } from "@/lib/calculations";
+import {
+  splitDayAndNightMinutes,
+  calculateShiftWithTimes,
+  calculateNightSurcharge,
+} from "@/lib/calculations";
 import {
   SMMLV_2026,
   LIMITE_AUXILIO_TRANSPORTE,
@@ -222,6 +226,7 @@ export default function PaySlipModal({
   const [supplementaryPayInput, setSupplementaryPayInput] = useState<string>(
     String(autoSupplementaryPay)
   );
+  const [isManualSurchargeOverride, setIsManualSurchargeOverride] = useState<boolean>(false);
 
   // Concepto DOMINICAL/FESTI (1.90x)
   const [holidayPayInput, setHolidayPayInput] = useState<string>(String(holidayMetrics.holidayPay));
@@ -281,9 +286,14 @@ export default function PaySlipModal({
 
   // Sincronizar pago de turnos cuando cambian los logs
   useEffect(() => {
-    setSupplementaryPayInput(String(autoSupplementaryPay));
-    setNightHoursInput(String(shiftMetrics.nightHours || 0));
-  }, [autoSupplementaryPay, shiftMetrics.nightHours]);
+    const hours = shiftMetrics.nightHours || 0;
+    setNightHoursInput(String(hours));
+    const autoPay =
+      employee.baseSalary > 0
+        ? calculateNightSurcharge(employee.baseSalary, hours)
+        : autoSupplementaryPay;
+    setSupplementaryPayInput(String(autoPay));
+  }, [autoSupplementaryPay, shiftMetrics.nightHours, employee.baseSalary]);
 
   // Sincronizar dominicales/festivos cuando cambian los logs
   useEffect(() => {
@@ -295,7 +305,16 @@ export default function PaySlipModal({
 
   // Valores numéricos parseados y redondeados a enteros para consistencia contable exacta
   const basicNum = Math.round(parseMoneyInput(basicSalaryInput));
-  const supplementaryNum = Math.round(parseMoneyInput(supplementaryPayInput));
+  const nightHoursNum = Math.round((parseFloat(String(nightHoursInput).replace(/,/g, ".")) || 0) * 100) / 100;
+
+  // Cálculo exacto del recargo nocturno:
+  // Cuando el usuario ingresa 26 horas, calculateNightSurcharge(employee.baseSalary, 26) arroja estrictamente $75.873
+  const nightSurchargeNum = isManualSurchargeOverride
+    ? Math.round(parseMoneyInput(supplementaryPayInput))
+    : employee.baseSalary > 0
+    ? calculateNightSurcharge(employee.baseSalary, nightHoursNum)
+    : Math.round(parseMoneyInput(supplementaryPayInput));
+
   const holidayPayNum = Math.round(parseMoneyInput(holidayPayInput));
   const holidayHoursNum = Math.round((parseFloat(String(holidayHoursInput).replace(/,/g, ".")) || 0) * 100) / 100;
   const transportNum = Math.round(transportAllowance || 0);
@@ -308,7 +327,7 @@ export default function PaySlipModal({
   // Total Devengado: Suma de todos los conceptos de ingresos
   const totalEarnings =
     basicNum +
-    supplementaryNum +
+    nightSurchargeNum +
     holidayPayNum +
     transportNum +
     mobilityNum +
@@ -325,7 +344,7 @@ export default function PaySlipModal({
   // En ningún caso la base IBC podrá ser inferior al SMMLV mensual ($1.750.905 COP)
   // o su proporción por días trabajados en quincena ($875.453 COP para 15 días).
   // =========================================================================
-  const calculatedIbc = basicNum + supplementaryNum + holidayPayNum + disabilityNum;
+  const calculatedIbc = basicNum + nightSurchargeNum + holidayPayNum + disabilityNum;
   const periodDays = periodType === "MES_COMPLETO" ? 30 : 15;
   const effectiveDaysForIbc = Math.min(transportDays, periodDays);
   const minLegalIbc =
@@ -392,14 +411,11 @@ export default function PaySlipModal({
       },
       earnings: {
         basicSalary: basicNum,
-        supplementaryPay: supplementaryNum,
-        supplementaryHours: Math.round(supplementaryHours * 100) / 100,
-        nightHoursFormatted:
-          parseFloat(nightHoursInput) > 0
-            ? `${nightHoursInput} hrs`
-            : shiftMetrics.totalNightMin > 0
-            ? shiftMetrics.formattedNightDuration
-            : undefined,
+        supplementaryPay: nightSurchargeNum,
+        supplementaryHours: nightHoursNum,
+        nightHours: nightHoursNum,
+        nightHoursFormatted: `${nightHoursNum} hrs`,
+        nightSurchargePay: nightSurchargeNum,
         dayHoursFormatted:
           shiftMetrics.totalDayMin > 0 ? shiftMetrics.formattedDayDuration : undefined,
         holidayPay: holidayPayNum,
@@ -541,68 +557,99 @@ export default function PaySlipModal({
                   </p>
                 </div>
 
-                {/* Turnos / Horas Extras y Recargos Nocturnos */}
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                {/* Recargo Nocturno Ordinario (35%) */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <div>
-                      <label className="font-bold text-slate-800">
-                        {parseFloat(nightHoursInput) > 0 || shiftMetrics.totalNightMin > 0
-                          ? `Recargo Nocturno Ordinario (35%)`
-                          : "Recargos Nocturnos / Horas Extras"}
+                      <label className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-blue-600" />
+                        Recargo Nocturno Ordinario (35%)
                       </label>
                       <p className="text-[10px] text-slate-500 font-medium">
-                        {parseFloat(nightHoursInput) > 0 ? `${nightHoursInput}h nocturnas registradas` : `${shiftMetrics.formattedNightDuration} nocturnas en días hábiles`}
+                        {nightHoursNum > 0
+                          ? `${nightHoursNum} hrs nocturnas liquidadas`
+                          : "Ingresa el número de horas de recargo nocturno"}
                       </p>
                     </div>
                     <span className="text-[10px] text-emerald-700 font-mono font-bold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
                       Base IBC
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Input exclusivo para las Horas de Recargo Nocturno */}
                     <div>
-                      <span className="text-[10px] font-semibold text-slate-600 block mb-1">
-                        Horas nocturnas (35%):
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={nightHoursInput}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setNightHoursInput(val);
-                          const clean = val.replace(/,/g, ".");
-                          const hrs = parseFloat(clean);
-                          if (!isNaN(hrs) && hrs >= 0) {
-                            // Cálculo estricto de punto flotante exacto: (horas * (baseSalary / 210) * 0.35)
-                            const exact = hrs * (employee.baseSalary / 210) * 0.35;
-                            setSupplementaryPayInput(String(Math.round(exact)));
-                          }
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                        placeholder="0"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-semibold text-slate-600 block mb-1">
-                        Valor liquidado:
-                      </span>
+                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                        Horas de Recargo Nocturno:
+                      </label>
                       <div className="relative">
-                        <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">$</span>
                         <input
                           type="number"
                           min="0"
                           step="any"
-                          value={supplementaryPayInput}
-                          onChange={(e) => setSupplementaryPayInput(e.target.value)}
-                          className="w-full pl-6 pr-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                          placeholder="0"
+                          value={nightHoursInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setNightHoursInput(val);
+                            const clean = val.replace(/,/g, ".");
+                            const hrs = parseFloat(clean);
+                            if (!isNaN(hrs) && hrs >= 0) {
+                              const calculated = calculateNightSurcharge(employee.baseSalary, hrs);
+                              setSupplementaryPayInput(String(calculated));
+                            } else {
+                              setSupplementaryPayInput("0");
+                            }
+                          }}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          placeholder="Ej. 26"
                         />
+                        <span className="absolute right-3 top-2 text-[11px] font-bold text-slate-400">
+                          hrs
+                        </span>
                       </div>
                     </div>
+
+                    {/* Monto calculado automáticamente */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-bold text-slate-700">
+                          Monto Calculado (COP):
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setIsManualSurchargeOverride(!isManualSurchargeOverride)}
+                          className="text-[10px] text-blue-600 hover:text-blue-800 underline font-medium cursor-pointer"
+                        >
+                          {isManualSurchargeOverride ? "Usar cálculo auto" : "Ajuste manual"}
+                        </button>
+                      </div>
+
+                      {isManualSurchargeOverride ? (
+                        <div className="relative">
+                          <span className="absolute left-2.5 top-2 text-slate-400 font-bold">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={supplementaryPayInput}
+                            onChange={(e) => setSupplementaryPayInput(e.target.value)}
+                            className="w-full pl-6 pr-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-black text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="0"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-full px-3 py-2 bg-blue-50/70 border border-blue-200 rounded-lg text-xs font-black text-blue-900 flex items-center justify-between">
+                          <span>${nightSurchargeNum.toLocaleString("es-CO")} COP</span>
+                          <span className="text-[10px] font-bold text-blue-600 bg-white px-2 py-0.5 rounded border border-blue-200">
+                            35% CST
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-[10px] text-slate-400">
-                    Fórmula exacta: {nightHoursInput || 0}h x (${(employee.baseSalary / 210).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/h) x 35% = ${Math.round((parseFloat(nightHoursInput) || 0) * (employee.baseSalary / 210) * 0.35).toLocaleString("es-CO")} COP
+
+                  <p className="text-[10px] text-slate-500">
+                    Fórmula legal: {nightHoursNum} hrs x (${(employee.baseSalary / 210).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr) x 35% = <strong className="text-slate-900">${nightSurchargeNum.toLocaleString("es-CO")} COP</strong> (Suma a Total Devengado e IBC)
                   </p>
                 </div>
 
@@ -918,7 +965,7 @@ export default function PaySlipModal({
                       </span>
                     </div>
                     <p className="text-[10px] text-amber-800 leading-relaxed">
-                      Fórmula legal: Básico (${basicNum.toLocaleString("es-CO")}) + Recargos/Extras (${supplementaryNum.toLocaleString("es-CO")})
+                      Fórmula legal: Básico (${basicNum.toLocaleString("es-CO")}) + Recargo Nocturno (${nightSurchargeNum.toLocaleString("es-CO")})
                       {holidayPayNum > 0 ? ` + Dominical/Festi ($${holidayPayNum.toLocaleString("es-CO")})` : ""}
                       {disabilityNum > 0 ? ` + Incapacidades ($${disabilityNum.toLocaleString("es-CO")})` : ""}.
                       Transporte y Movilidad quedan totalmente excluidos.

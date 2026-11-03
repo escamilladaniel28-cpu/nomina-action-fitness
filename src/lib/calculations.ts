@@ -117,10 +117,29 @@ export function calculateHourlyRate(baseSalary: number): number {
  * Fórmula estricta con punto flotante exacto:
  * (nightHours * (baseSalary / 210) * 0.35)
  * El redondeo (Math.round) se realiza únicamente al final para el valor total en pesos COP.
+ * Admite firma flexible: calculateNightSurcharge(baseSalary, nightHours) o calculateNightSurcharge(nightHours)
  */
-export function calculateNightSurcharge(baseSalary: number, nightHours: number): number {
+export function calculateNightSurcharge(
+  arg1: number,
+  arg2?: number
+): number {
+  let baseSalary: number;
+  let nightHours: number;
+
+  if (arg2 !== undefined) {
+    baseSalary = arg1;
+    nightHours = arg2;
+  } else {
+    // Si se pasa un solo argumento, se asume nightHours y se toma el salario mínimo 2026 como base
+    baseSalary = PAYROLL_CONSTANTS.MINIMUM_WAGE_2026;
+    nightHours = arg1;
+  }
+
   if (baseSalary <= 0 || nightHours <= 0) return 0;
-  const exact = nightHours * (baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR) * PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE;
+  const exact =
+    nightHours *
+    (baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR) *
+    PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE;
   return Math.round(exact);
 }
 
