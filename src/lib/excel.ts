@@ -1,38 +1,88 @@
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 import { WorkLog } from "@/types/payroll";
 import { calculateDetailedShiftHours } from "./calculations";
 
+function formatRole(role?: string | null): string {
+  if (!role) return "Coach";
+  const r = role.toUpperCase();
+  if (r === "COACH") return "Coach";
+  if (r === "COACH_PRO") return "Coach Pro";
+  if (r === "ASEADOR") return "Aseador";
+  if (r === "ASESOR") return "Asesor";
+  return role;
+}
+
+function formatExcelDate(dateVal: string | Date): string {
+  const d = new Date(dateVal);
+  if (isNaN(d.getTime())) return "";
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const year = d.getUTCFullYear();
+  return `${day}/${month}/${year}`;
+}
+
 export function generatePayrollExcelBuffer(
   workLogs: WorkLog[],
-  monthLabel: string = "OCTUBRE 2026",
-  locationTitle: string = "ACTION FITNESS BARRANQUILLA"
+  _monthLabel?: string,
+  _locationTitle?: string
 ): Uint8Array {
-  // Encabezado institucional solicitado
-  const titleRow = [`${locationTitle.toUpperCase()} - REGISTRO DE TRABAJO SUPLEMENTARIO`];
-  const subTitleRow = [`PERÍODO: ${monthLabel.toUpperCase()}`];
-  const emptyRow: string[] = [];
-
-  // 15 Columnas exactas de la planilla física oficial de Action Fitness
-  const headers = [
-    "Fecha",
-    "Nombre del Colaborador",
-    "Cédula",
-    "Hora Entrada",
-    "Hora Salida",
-    "Actividad Desarrollada (Cargo)",
-    "HORA EXTRA DIURNA",
-    "HORA EXTRA NOCTURNA",
-    "HORA EXTRA DIURNA FESTIVA",
-    "HORA EXTRA NOCTURNA FESTIVA",
-    "FESTIVO",
-    "DIURNO ORDINARIO",
-    "NOCTURNO ORDINARIO",
-    "NOCTURNO FESTIVO",
-    "Persona que Autoriza",
-    "Modificado Por",
+  // Fila 1: Título Superior Centrado
+  const titleRow = [
+    "REGISTRO DE TRABAJO SUPLEMENTARIO",
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""
   ];
 
-  const rows: (string | number)[][] = [titleRow, subTitleRow, emptyRow, headers];
+  // Fila 2: Espacio / Separador limpio
+  const emptyRow = [
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""
+  ];
+
+  // Fila 3: Encabezados Nivel 1 (Agrupación)
+  const headerRow1 = [
+    "Fecha",                           // Col A (0)
+    "NOMBRE DEL COLABORADOR",          // Col B (1)
+    "CÉDULA",                          // Col C (2)
+    "HORA DE ENTRADA",                 // Col D (3)
+    "HORA DE SALIDA",                  // Col E (4)
+    "FIRMA DEL COLABORADOR",           // Col F (5)
+    "Actividad Desarrollada (Cargo)",  // Col G (6)
+    "EXTRAS",                          // Col H (7)
+    "",                                // Col I (8)
+    "",                                // Col J (9)
+    "",                                // Col K (10)
+    "FESTIVO",                         // Col L (11)
+    "RECARGOS",                        // Col M (12)
+    "",                                // Col N (13)
+    "",                                // Col O (14)
+    "PERSONA QUE AUTORIZA",            // Col P (15)
+  ];
+
+  // Fila 4: Encabezados Nivel 2 (Sub-encabezados)
+  const headerRow2 = [
+    "",                                // Col A (0) - Combinada con Fila 3
+    "",                                // Col B (1) - Combinada con Fila 3
+    "",                                // Col C (2) - Combinada con Fila 3
+    "",                                // Col D (3) - Combinada con Fila 3
+    "",                                // Col E (4) - Combinada con Fila 3
+    "",                                // Col F (5) - Combinada con Fila 3
+    "",                                // Col G (6) - Combinada con Fila 3
+    "HORA EXTRA DIURNA",               // Col H (7)
+    "HORA EXTRA NOCTURNA",             // Col I (8)
+    "HORA EXTRA DIURNA FESTIVA",       // Col J (9)
+    "HORA EXTRA NOCTURNA FESTIVA",     // Col K (10)
+    "",                                // Col L (11) - Combinada con Fila 3
+    "DIURNO ORDINARIO",                // Col M (12)
+    "NOCTURNO ORDINARIO",              // Col N (13)
+    "NOCTURNO FESTIVO",                // Col O (14)
+    "",                                // Col P (15) - Combinada con Fila 3
+  ];
+
+  const rows: (string | number)[][] = [
+    titleRow,
+    emptyRow,
+    headerRow1,
+    headerRow2,
+  ];
 
   let sumExtraDay = 0;
   let sumExtraNight = 0;
@@ -43,113 +93,286 @@ export function generatePayrollExcelBuffer(
   let sumNightSurcharge = 0;
   let sumHolidayNight = 0;
 
-  workLogs.forEach((log: any) => {
+  const sortedLogs = [...workLogs].sort((a, b) => {
+    const dateA = new Date(a.date).getTime();
+    const dateB = new Date(b.date).getTime();
+    if (dateA !== dateB) return dateA - dateB;
+    return (a.employee?.name || "").localeCompare(b.employee?.name || "");
+  });
+
+  sortedLogs.forEach((log: any) => {
     const isPartido = log.shiftType === "PARTIDO";
     const isDescanso = log.shiftType === "DESCANSO";
-    const horaEntrada = isDescanso
-      ? "00:00"
-      : isPartido
-      ? `${log.startTime1} - ${log.endTime1} / ${log.startTime2} - ${log.endTime2}`
-      : log.startTime1;
-    const horaSalida = isDescanso
-      ? "00:00"
-      : isPartido
-      ? `${log.endTime1} / ${log.endTime2}`
-      : log.endTime1;
-    const actividadDesarrollada = isDescanso ? "DESCANSO" : (log.employee?.role || "N/A");
 
-    // Cálculo dinámico de las 8 categorías legales exactas de horas
+    let horaEntrada = "";
+    let horaSalida = "";
+
+    if (isDescanso) {
+      horaEntrada = "";
+      horaSalida = "";
+    } else if (isPartido) {
+      horaEntrada = `${log.startTime1} - ${log.endTime1} / ${log.startTime2} - ${log.endTime2}`;
+      horaSalida = "";
+    } else {
+      horaEntrada = log.startTime1 || "";
+      horaSalida = log.endTime1 || "";
+    }
+
+    const actividadDesarrollada = formatRole(log.employee?.role);
+
     const hours = calculateDetailedShiftHours(
       log.startTime1,
       log.endTime1,
       isPartido ? log.startTime2 : null,
       isPartido ? log.endTime2 : null,
-      log.isHoliday
+      Boolean(log.isHoliday)
     );
 
-    // Usa las propiedades del log si existen, o el cálculo dinámico del motor
-    const extraDayHours = log.extraDayHours ?? hours.extraDayHours;
-    const extraNightHours = log.extraNightHours ?? hours.extraNightHours;
-    const extraHolidayDayHours = log.extraHolidayDayHours ?? hours.extraHolidayDayHours;
-    const extraHolidayNightHours = log.extraHolidayNightHours ?? hours.extraHolidayNightHours;
-    const holidayDayHours = log.holidayDayHours ?? hours.holidayDayHours;
-    const regularHours = log.regularHours ?? hours.regularHours;
-    const nightSurchargeHours = log.nightSurchargeHours ?? hours.nightSurchargeHours;
-    const holidayNightHours = log.holidayNightHours ?? hours.holidayNightHours;
+    const extraDay = (log.extraDayHours ?? hours.extraDayHours) || 0;
+    const extraNight = (log.extraNightHours ?? hours.extraNightHours) || 0;
+    const extraHolidayDay = (log.extraHolidayDayHours ?? hours.extraHolidayDayHours) || 0;
+    const extraHolidayNight = (log.extraHolidayNightHours ?? hours.extraHolidayNightHours) || 0;
+    const holidayDay = (log.holidayDayHours ?? hours.holidayDayHours) || 0;
+    const regular = (log.regularHours ?? hours.regularHours) || 0;
+    const nightSurcharge = (log.nightSurchargeHours ?? hours.nightSurchargeHours) || 0;
+    const holidayNight = (log.holidayNightHours ?? hours.holidayNightHours) || 0;
 
-    sumExtraDay += extraDayHours;
-    sumExtraNight += extraNightHours;
-    sumExtraHolidayDay += extraHolidayDayHours;
-    sumExtraHolidayNight += extraHolidayNightHours;
-    sumHolidayDay += holidayDayHours;
-    sumRegular += regularHours;
-    sumNightSurcharge += nightSurchargeHours;
-    sumHolidayNight += holidayNightHours;
+    sumExtraDay += extraDay;
+    sumExtraNight += extraNight;
+    sumExtraHolidayDay += extraHolidayDay;
+    sumExtraHolidayNight += extraHolidayNight;
+    sumHolidayDay += holidayDay;
+    sumRegular += regular;
+    sumNightSurcharge += nightSurcharge;
+    sumHolidayNight += holidayNight;
+
+    const fechaFormatted = formatExcelDate(log.date);
+    const nombreColaborador = log.employee?.name || "";
+    const cedula = log.employee?.documentNumber || "";
+    const personaAutoriza = log.authorizedBy?.trim() ? log.authorizedBy.trim() : "Gerencia / Coordinación";
 
     rows.push([
-      new Date(log.date).toLocaleDateString("es-CO", { timeZone: "UTC" }),
-      log.employee?.name || "N/A",
-      log.employee?.documentNumber || "N/A",
+      fechaFormatted,
+      nombreColaborador,
+      cedula,
       horaEntrada,
       horaSalida,
+      "", // FIRMA DEL COLABORADOR (vacía para firma manual en papel)
       actividadDesarrollada,
-      extraDayHours > 0 ? extraDayHours : "-",
-      extraNightHours > 0 ? extraNightHours : "-",
-      extraHolidayDayHours > 0 ? extraHolidayDayHours : "-",
-      extraHolidayNightHours > 0 ? extraHolidayNightHours : "-",
-      holidayDayHours > 0 ? holidayDayHours : "-",
-      regularHours > 0 ? regularHours : "-",
-      nightSurchargeHours > 0 ? nightSurchargeHours : "-",
-      holidayNightHours > 0 ? holidayNightHours : "-",
-      log.authorizedBy || "-",
-      log.updatedBy || "-",
+      extraDay > 0 ? Math.round(extraDay * 100) / 100 : "",
+      extraNight > 0 ? Math.round(extraNight * 100) / 100 : "",
+      extraHolidayDay > 0 ? Math.round(extraHolidayDay * 100) / 100 : "",
+      extraHolidayNight > 0 ? Math.round(extraHolidayNight * 100) / 100 : "",
+      holidayDay > 0 ? Math.round(holidayDay * 100) / 100 : "",
+      regular > 0 ? Math.round(regular * 100) / 100 : "",
+      nightSurcharge > 0 ? Math.round(nightSurcharge * 100) / 100 : "",
+      holidayNight > 0 ? Math.round(holidayNight * 100) / 100 : "",
+      personaAutoriza,
     ]);
   });
 
-  // Fila de totales al final de la planilla
+  const totalRowIndex = rows.length;
+
+  // Fila Final de Totales
   rows.push([
     "TOTALES",
-    "-",
-    "-",
-    "-",
-    "-",
-    "-",
-    sumExtraDay > 0 ? Math.round(sumExtraDay * 100) / 100 : "-",
-    sumExtraNight > 0 ? Math.round(sumExtraNight * 100) / 100 : "-",
-    sumExtraHolidayDay > 0 ? Math.round(sumExtraHolidayDay * 100) / 100 : "-",
-    sumExtraHolidayNight > 0 ? Math.round(sumExtraHolidayNight * 100) / 100 : "-",
-    sumHolidayDay > 0 ? Math.round(sumHolidayDay * 100) / 100 : "-",
-    sumRegular > 0 ? Math.round(sumRegular * 100) / 100 : "-",
-    sumNightSurcharge > 0 ? Math.round(sumNightSurcharge * 100) / 100 : "-",
-    sumHolidayNight > 0 ? Math.round(sumHolidayNight * 100) / 100 : "-",
-    "-",
-    "-",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    sumExtraDay > 0 ? Math.round(sumExtraDay * 100) / 100 : "",
+    sumExtraNight > 0 ? Math.round(sumExtraNight * 100) / 100 : "",
+    sumExtraHolidayDay > 0 ? Math.round(sumExtraHolidayDay * 100) / 100 : "",
+    sumExtraHolidayNight > 0 ? Math.round(sumExtraHolidayNight * 100) / 100 : "",
+    sumHolidayDay > 0 ? Math.round(sumHolidayDay * 100) / 100 : "",
+    sumRegular > 0 ? Math.round(sumRegular * 100) / 100 : "",
+    sumNightSurcharge > 0 ? Math.round(sumNightSurcharge * 100) / 100 : "",
+    sumHolidayNight > 0 ? Math.round(sumHolidayNight * 100) / 100 : "",
+    "",
   ]);
 
   const worksheet = XLSX.utils.aoa_to_sheet(rows);
 
-  // Anchos de columna óptimos
+  // Asegurar que todas las celdas de la cuadrícula existan para recibir estilos y bordes
+  for (let R = 0; R <= totalRowIndex; ++R) {
+    for (let C = 0; C <= 15; ++C) {
+      const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!worksheet[cellAddress]) {
+        worksheet[cellAddress] = { t: "s", v: "" };
+      }
+    }
+  }
+
+  // Definición de bordes finos
+  const borderThin = {
+    top: { style: "thin", color: { rgb: "000000" } },
+    bottom: { style: "thin", color: { rgb: "000000" } },
+    left: { style: "thin", color: { rgb: "000000" } },
+    right: { style: "thin", color: { rgb: "000000" } },
+  };
+
+  // Estilos
+  const titleStyle = {
+    font: { name: "Calibri", sz: 14, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "center", vertical: "center" },
+  };
+
+  const groupHeaderStyle = {
+    font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "center", vertical: "center", wrapText: true },
+    border: borderThin,
+    fill: { fgColor: { rgb: "E9ECEF" } },
+  };
+
+  const subHeaderStyle = {
+    font: { name: "Calibri", sz: 9, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "center", vertical: "center", wrapText: true },
+    border: borderThin,
+    fill: { fgColor: { rgb: "F1F3F5" } },
+  };
+
+  const dataCenterStyle = {
+    font: { name: "Calibri", sz: 10, color: { rgb: "000000" } },
+    alignment: { horizontal: "center", vertical: "center" },
+    border: borderThin,
+  };
+
+  const dataLeftStyle = {
+    font: { name: "Calibri", sz: 10, color: { rgb: "000000" } },
+    alignment: { horizontal: "left", vertical: "center" },
+    border: borderThin,
+  };
+
+  const dataNumberStyle = {
+    font: { name: "Calibri", sz: 10, color: { rgb: "000000" } },
+    alignment: { horizontal: "center", vertical: "center" },
+    border: borderThin,
+    numFmt: "0.00",
+  };
+
+  const totalLabelStyle = {
+    font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "center", vertical: "center" },
+    border: borderThin,
+    fill: { fgColor: { rgb: "E9ECEF" } },
+  };
+
+  const totalNumberStyle = {
+    font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "center", vertical: "center" },
+    border: borderThin,
+    fill: { fgColor: { rgb: "E9ECEF" } },
+    numFmt: "0.00",
+  };
+
+  // Aplicación de estilos celda por celda
+  for (let R = 0; R <= totalRowIndex; ++R) {
+    for (let C = 0; C <= 15; ++C) {
+      const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+      const cell = worksheet[cellAddress];
+      if (!cell) continue;
+
+      if (R === 0) {
+        // Título Superior
+        cell.s = titleStyle;
+      } else if (R === 1) {
+        // Fila vacía separadora
+        continue;
+      } else if (R === 2) {
+        // Fila 3: Encabezados de Agrupación
+        cell.s = groupHeaderStyle;
+      } else if (R === 3) {
+        // Fila 4: Sub-encabezados
+        cell.s = subHeaderStyle;
+      } else if (R === totalRowIndex) {
+        // Fila Final de TOTALES
+        if (C <= 6 || C === 15) {
+          cell.s = totalLabelStyle;
+        } else {
+          cell.s = totalNumberStyle;
+        }
+      } else {
+        // Filas de datos
+        if (C === 1 || C === 15) {
+          // Nombre del Colaborador y Persona que Autoriza: Alineado a la izquierda
+          cell.s = dataLeftStyle;
+        } else if (C >= 7 && C <= 14) {
+          // Horas y Recargos: Alineado al centro con formato numérico
+          if (typeof cell.v === "number") {
+            cell.s = dataNumberStyle;
+          } else {
+            cell.s = dataCenterStyle;
+          }
+        } else {
+          // Fecha, Cédula, Entrada, Salida, Firma, Cargo: Alineado al centro
+          cell.s = dataCenterStyle;
+        }
+      }
+    }
+  }
+
+  // Merges (Combinación de Celdas)
+  worksheet["!merges"] = [
+    // Fila 1: Título Centrado (A1 a P1)
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 15 } },
+
+    // Filas 3 y 4: Encabezados Verticales
+    { s: { r: 2, c: 0 }, e: { r: 3, c: 0 } }, // Fecha
+    { s: { r: 2, c: 1 }, e: { r: 3, c: 1 } }, // NOMBRE DEL COLABORADOR
+    { s: { r: 2, c: 2 }, e: { r: 3, c: 2 } }, // CÉDULA
+    { s: { r: 2, c: 3 }, e: { r: 3, c: 3 } }, // HORA DE ENTRADA
+    { s: { r: 2, c: 4 }, e: { r: 3, c: 4 } }, // HORA DE SALIDA
+    { s: { r: 2, c: 5 }, e: { r: 3, c: 5 } }, // FIRMA DEL COLABORADOR
+    { s: { r: 2, c: 6 }, e: { r: 3, c: 6 } }, // Actividad Desarrollada (Cargo)
+
+    // Fila 3: Agrupación EXTRAS (H3 a K3)
+    { s: { r: 2, c: 7 }, e: { r: 2, c: 10 } },
+
+    // Filas 3 y 4: FESTIVO Vertical (L3 a L4)
+    { s: { r: 2, c: 11 }, e: { r: 3, c: 11 } },
+
+    // Fila 3: Agrupación RECARGOS (M3 a O3)
+    { s: { r: 2, c: 12 }, e: { r: 2, c: 14 } },
+
+    // Filas 3 y 4: PERSONA QUE AUTORIZA Vertical (P3 a P4)
+    { s: { r: 2, c: 15 }, e: { r: 3, c: 15 } },
+
+    // Fila Final de Totales (A a G)
+    { s: { r: totalRowIndex, c: 0 }, e: { r: totalRowIndex, c: 6 } },
+  ];
+
+  // Anchos de Columna Óptimos
   worksheet["!cols"] = [
-    { wch: 13 }, // 1. Fecha
-    { wch: 28 }, // 2. Nombre del Colaborador
-    { wch: 15 }, // 3. Cédula
-    { wch: 28 }, // 4. Hora Entrada
-    { wch: 16 }, // 5. Hora Salida
-    { wch: 20 }, // 6. Actividad Desarrollada (Cargo)
-    { wch: 20 }, // 7. HORA EXTRA DIURNA
-    { wch: 20 }, // 8. HORA EXTRA NOCTURNA
-    { wch: 24 }, // 9. HORA EXTRA DIURNA FESTIVA
-    { wch: 26 }, // 10. HORA EXTRA NOCTURNA FESTIVA
-    { wch: 14 }, // 11. FESTIVO
-    { wch: 20 }, // 12. DIURNO ORDINARIO
-    { wch: 22 }, // 13. NOCTURNO ORDINARIO
-    { wch: 20 }, // 14. NOCTURNO FESTIVO
-    { wch: 26 }, // 15. Persona que Autoriza
-    { wch: 28 }, // 16. Modificado Por
+    { wch: 13 }, // Col A: Fecha
+    { wch: 28 }, // Col B: NOMBRE DEL COLABORADOR
+    { wch: 14 }, // Col C: CÉDULA
+    { wch: 30 }, // Col D: HORA DE ENTRADA (espacio para turno partido)
+    { wch: 15 }, // Col E: HORA DE SALIDA
+    { wch: 22 }, // Col F: FIRMA DEL COLABORADOR
+    { wch: 22 }, // Col G: Actividad Desarrollada (Cargo)
+    { wch: 16 }, // Col H: HORA EXTRA DIURNA
+    { wch: 16 }, // Col I: HORA EXTRA NOCTURNA
+    { wch: 18 }, // Col J: HORA EXTRA DIURNA FESTIVA
+    { wch: 18 }, // Col K: HORA EXTRA NOCTURNA FESTIVA
+    { wch: 12 }, // Col L: FESTIVO
+    { wch: 16 }, // Col M: DIURNO ORDINARIO
+    { wch: 16 }, // Col N: NOCTURNO ORDINARIO
+    { wch: 16 }, // Col O: NOCTURNO FESTIVO
+    { wch: 24 }, // Col P: PERSONA QUE AUTORIZA
+  ];
+
+  // Altura de Filas
+  worksheet["!rows"] = [
+    { hpt: 26 }, // Fila 1: Título
+    { hpt: 12 }, // Fila 2: Vacía
+    { hpt: 20 }, // Fila 3: Encabezados Nivel 1
+    { hpt: 26 }, // Fila 4: Sub-encabezados Nivel 2
   ];
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Planilla Action Fitness");
+  XLSX.utils.book_append_sheet(workbook, worksheet, "TRABAJO SUPLEMENTARIO");
 
   return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
 }
