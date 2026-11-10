@@ -93,20 +93,20 @@ describe("generatePayrollExcelBuffer", () => {
     expect(sheet["N4"]?.v).toBe("NOCTURNO ORDINARIO");
     expect(sheet["O4"]?.v).toBe("NOCTURNO FESTIVO");
 
-    // 3. Formato de datos fila 5 (Carlos Gomez)
+    // 3. Formato de datos fila 5 (Carlos Gomez) en formato 12h AM/PM
     expect(sheet["A5"]?.v).toBe("01/10/2026");
     expect(sheet["B5"]?.v).toBe("Carlos Gomez");
     expect(sheet["C5"]?.v).toBe("1042456789");
-    expect(sheet["D5"]?.v).toBe("05:20");
-    expect(sheet["E5"]?.v).toBe("14:20");
+    expect(sheet["D5"]?.v).toBe("5:20 AM");
+    expect(sheet["E5"]?.v).toBe("2:20 PM");
     expect(sheet["F5"]?.v).toBe(""); // Firma vacía
     expect(sheet["G5"]?.v).toBe("Coach");
     expect(sheet["P5"]?.v).toBe("Milton Supervisor");
 
-    // 4. Formato Turno Partido fila 6 (Ana Morales)
+    // 4. Formato Turno Partido fila 6 (Ana Morales) en formato 12h AM/PM
     expect(sheet["A6"]?.v).toBe("02/10/2026");
     expect(sheet["B6"]?.v).toBe("Ana Morales");
-    expect(sheet["D6"]?.v).toBe("05:20 - 09:35 / 17:10 - 20:20");
+    expect(sheet["D6"]?.v).toBe("5:20 AM - 9:35 AM / 5:10 PM - 8:20 PM");
     expect(sheet["E6"]?.v).toBe("");
     expect(sheet["G6"]?.v).toBe("Asesor");
 
@@ -117,8 +117,16 @@ describe("generatePayrollExcelBuffer", () => {
     expect(sheet["L5"]?.v).toBe("");   // FESTIVO = 0 -> celda vacía
     expect(sheet["O5"]?.v).toBe("");   // NOCTURNO FESTIVO = 0 -> celda vacía
 
-    // 6. Fila final de Totales
+    // 6. Fila final de Totales: suma exacta de las celdas de las filas exportadas
     expect(sheet["A7"]?.v).toBe("TOTALES");
+    // Columna I (HEN): Fila 5 tiene 0.67, Fila 6 tiene "" -> Total exacto 0.67
+    expect(sheet["I7"]?.v).toBe(0.67);
+    expect(sheet["I7"]?.f).toBe("SUM(I5:I6)");
+    // Columna N (NOCTURNO ORDINARIO): Fila 5 tiene 0.67, Fila 6 tiene 1.33 -> Total exacto 2.00
+    expect(sheet["N7"]?.v).toBe(2);
+    expect(sheet["N7"]?.f).toBe("SUM(N5:N6)");
+    // Columna O (NOCTURNO FESTIVO): No tiene datos arriba -> Total queda vacío
+    expect(sheet["O7"]?.v).toBe("");
 
     // 7. No debe existir columna Q ni R (solo 16 columnas: A a P)
     expect(sheet["Q3"]).toBeUndefined();

@@ -21,6 +21,20 @@ function formatExcelDate(dateVal: string | Date): string {
   return `${day}/${month}/${year}`;
 }
 
+export function formatTime12h(timeStr?: string | null): string {
+  if (!timeStr || timeStr === "00:00") return "";
+  const parts = timeStr.trim().split(":");
+  if (parts.length < 2) return timeStr;
+  const hours24 = parseInt(parts[0], 10);
+  const minutes = parts[1].padStart(2, "0");
+  if (isNaN(hours24)) return timeStr;
+
+  const period = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+
+  return `${hours12}:${minutes} ${period}`;
+}
+
 export function generatePayrollExcelBuffer(
   workLogs: WorkLog[],
   _monthLabel?: string,
@@ -77,28 +91,14 @@ export function generatePayrollExcelBuffer(
     "",                                // Col P (15) - Combinada con Fila 3
   ];
 
-  const rows: (string | number)[][] = [
-    titleRow,
-    emptyRow,
-    headerRow1,
-    headerRow2,
-  ];
-
-  let sumExtraDay = 0;
-  let sumExtraNight = 0;
-  let sumExtraHolidayDay = 0;
-  let sumExtraHolidayNight = 0;
-  let sumHolidayDay = 0;
-  let sumRegular = 0;
-  let sumNightSurcharge = 0;
-  let sumHolidayNight = 0;
-
   const sortedLogs = [...workLogs].sort((a, b) => {
     const dateA = new Date(a.date).getTime();
     const dateB = new Date(b.date).getTime();
     if (dateA !== dateB) return dateA - dateB;
     return (a.employee?.name || "").localeCompare(b.employee?.name || "");
   });
+
+  const dataRows: (string | number)[][] = [];
 
   sortedLogs.forEach((log: any) => {
     const isPartido = log.shiftType === "PARTIDO";
@@ -111,11 +111,15 @@ export function generatePayrollExcelBuffer(
       horaEntrada = "";
       horaSalida = "";
     } else if (isPartido) {
-      horaEntrada = `${log.startTime1} - ${log.endTime1} / ${log.startTime2} - ${log.endTime2}`;
+      const p1Start = formatTime12h(log.startTime1);
+      const p1End = formatTime12h(log.endTime1);
+      const p2Start = formatTime12h(log.startTime2);
+      const p2End = formatTime12h(log.endTime2);
+      horaEntrada = `${p1Start} - ${p1End} / ${p2Start} - ${p2End}`;
       horaSalida = "";
     } else {
-      horaEntrada = log.startTime1 || "";
-      horaSalida = log.endTime1 || "";
+      horaEntrada = formatTime12h(log.startTime1);
+      horaSalida = formatTime12h(log.endTime1);
     }
 
     const actividadDesarrollada = formatRole(log.employee?.role);
@@ -137,21 +141,12 @@ export function generatePayrollExcelBuffer(
     const nightSurcharge = (log.nightSurchargeHours ?? hours.nightSurchargeHours) || 0;
     const holidayNight = (log.holidayNightHours ?? hours.holidayNightHours) || 0;
 
-    sumExtraDay += extraDay;
-    sumExtraNight += extraNight;
-    sumExtraHolidayDay += extraHolidayDay;
-    sumExtraHolidayNight += extraHolidayNight;
-    sumHolidayDay += holidayDay;
-    sumRegular += regular;
-    sumNightSurcharge += nightSurcharge;
-    sumHolidayNight += holidayNight;
-
     const fechaFormatted = formatExcelDate(log.date);
     const nombreColaborador = log.employee?.name || "";
     const cedula = log.employee?.documentNumber || "";
     const personaAutoriza = log.authorizedBy?.trim() ? log.authorizedBy.trim() : "Gerencia / Coordinación";
 
-    rows.push([
+    dataRows.push([
       fechaFormatted,
       nombreColaborador,
       cedula,
@@ -171,10 +166,8 @@ export function generatePayrollExcelBuffer(
     ]);
   });
 
-  const totalRowIndex = rows.length;
-
-  // Fila Final de Totales
-  rows.push([
+  // Fila Final de TOTALES: calculada estrictamente del array de filas de datos
+  const totalRow: (string | number)[] = [
     "TOTALES",
     "",
     "",
@@ -182,18 +175,36 @@ export function generatePayrollExcelBuffer(
     "",
     "",
     "",
-    sumExtraDay > 0 ? Math.round(sumExtraDay * 100) / 100 : "",
-    sumExtraNight > 0 ? Math.round(sumExtraNight * 100) / 100 : "",
-    sumExtraHolidayDay > 0 ? Math.round(sumExtraHolidayDay * 100) / 100 : "",
-    sumExtraHolidayNight > 0 ? Math.round(sumExtraHolidayNight * 100) / 100 : "",
-    sumHolidayDay > 0 ? Math.round(sumHolidayDay * 100) / 100 : "",
-    sumRegular > 0 ? Math.round(sumRegular * 100) / 100 : "",
-    sumNightSurcharge > 0 ? Math.round(sumNightSurcharge * 100) / 100 : "",
-    sumHolidayNight > 0 ? Math.round(sumHolidayNight * 100) / 100 : "",
-    "",
-  ]);
+  ];
 
-  const worksheet = XLSX.utils.aoa_to_sheet(rows);
+  // Sumar verticalmente columnas H a O (índices 7 a 14)
+  const colSums: (number | "")[] = [];
+  for (let c = 7; c <= 14; c++) {
+    let sum = 0;
+    for (const r of dataRows) {
+      const val = r[c];
+      if (typeof val === "number" && !isNaN(val)) {
+        sum += val;
+      }
+    }
+    const rounded = Math.round(sum * 100) / 100;
+    const finalVal = rounded > 0 ? rounded : "";
+    colSums[c] = finalVal;
+    totalRow.push(finalVal);
+  }
+  totalRow.push(""); // Col P: PERSONA QUE AUTORIZA
+
+  const allRows: (string | number)[][] = [
+    titleRow,
+    emptyRow,
+    headerRow1,
+    headerRow2,
+    ...dataRows,
+    totalRow,
+  ];
+
+  const totalRowIndex = allRows.length - 1;
+  const worksheet = XLSX.utils.aoa_to_sheet(allRows);
 
   // Asegurar que todas las celdas de la cuadrícula existan para recibir estilos y bordes
   for (let R = 0; R <= totalRowIndex; ++R) {
@@ -275,38 +286,44 @@ export function generatePayrollExcelBuffer(
       if (!cell) continue;
 
       if (R === 0) {
-        // Título Superior
         cell.s = titleStyle;
       } else if (R === 1) {
-        // Fila vacía separadora
         continue;
       } else if (R === 2) {
-        // Fila 3: Encabezados de Agrupación
         cell.s = groupHeaderStyle;
       } else if (R === 3) {
-        // Fila 4: Sub-encabezados
         cell.s = subHeaderStyle;
       } else if (R === totalRowIndex) {
         // Fila Final de TOTALES
         if (C <= 6 || C === 15) {
           cell.s = totalLabelStyle;
         } else {
-          cell.s = totalNumberStyle;
+          // Asignar fórmula SUM y valor exacto de la columna
+          const colLetter = XLSX.utils.encode_col(C);
+          const firstDataRow = 5; // Fila 5 es la primera fila de datos en Excel
+          const lastDataRow = 4 + dataRows.length; // Última fila de datos en Excel
+
+          if (dataRows.length > 0 && typeof cell.v === "number" && cell.v > 0) {
+            cell.t = "n";
+            cell.f = `SUM(${colLetter}${firstDataRow}:${colLetter}${lastDataRow})`;
+            cell.s = totalNumberStyle;
+          } else {
+            cell.t = "s";
+            cell.v = "";
+            cell.s = totalLabelStyle;
+          }
         }
       } else {
         // Filas de datos
         if (C === 1 || C === 15) {
-          // Nombre del Colaborador y Persona que Autoriza: Alineado a la izquierda
           cell.s = dataLeftStyle;
         } else if (C >= 7 && C <= 14) {
-          // Horas y Recargos: Alineado al centro con formato numérico
           if (typeof cell.v === "number") {
             cell.s = dataNumberStyle;
           } else {
             cell.s = dataCenterStyle;
           }
         } else {
-          // Fecha, Cédula, Entrada, Salida, Firma, Cargo: Alineado al centro
           cell.s = dataCenterStyle;
         }
       }
@@ -348,7 +365,7 @@ export function generatePayrollExcelBuffer(
     { wch: 13 }, // Col A: Fecha
     { wch: 28 }, // Col B: NOMBRE DEL COLABORADOR
     { wch: 14 }, // Col C: CÉDULA
-    { wch: 30 }, // Col D: HORA DE ENTRADA (espacio para turno partido)
+    { wch: 32 }, // Col D: HORA DE ENTRADA (espacio para turno partido en formato 12h AM/PM)
     { wch: 15 }, // Col E: HORA DE SALIDA
     { wch: 22 }, // Col F: FIRMA DEL COLABORADOR
     { wch: 22 }, // Col G: Actividad Desarrollada (Cargo)
