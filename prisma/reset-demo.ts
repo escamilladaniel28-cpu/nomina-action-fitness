@@ -28,6 +28,10 @@ async function resetDemoData() {
     const deletedWorkLogs = await prisma.workLog.deleteMany({});
     console.log(`🗑️  Turnos (WorkLog) eliminados: ${deletedWorkLogs.count}`);
 
+    // 1b. Borrar periodos de nómina de prueba (PayrollPeriod)
+    const deletedPeriods = await prisma.payrollPeriod.deleteMany({});
+    console.log(`📅 Periodos de nómina (PayrollPeriod) eliminados: ${deletedPeriods.count}`);
+
     // 2. Desvincular employeeId del usuario Administrador
     await prisma.user.updateMany({
       where: { email: "admin@actionfitness.com" },
@@ -49,24 +53,46 @@ async function resetDemoData() {
     const deletedEmployees = await prisma.employee.deleteMany({});
     console.log(`🏋️  Empleados de prueba (Employee) eliminados: ${deletedEmployees.count}`);
 
-    // 5. Verificar que el usuario Administrador esté activo y disponible
+    // 5. Asegurar las 4 Sedes Oficiales de Barranquilla
+    const officialLocations = [
+      { name: "Plaza Campestre", costCenterCode: "075" },
+      { name: "CC Viva", costCenterCode: "046" },
+      { name: "Altos Prado", costCenterCode: "062" },
+      { name: "Calle 77", costCenterCode: "077" },
+    ];
+
+    for (const loc of officialLocations) {
+      await prisma.location.upsert({
+        where: { name: loc.name },
+        update: { costCenterCode: loc.costCenterCode },
+        create: {
+          name: loc.name,
+          costCenterCode: loc.costCenterCode,
+        },
+      });
+    }
+
+    // 6. Verificar conteos finales en base de datos
+    const totalWorkLogs = await prisma.workLog.count();
+    const totalEmployees = await prisma.employee.count();
+    const totalUsers = await prisma.user.count();
+    const totalLocations = await prisma.location.count();
     const adminUser = await prisma.user.findUnique({
       where: { email: "admin@actionfitness.com" },
     });
 
-    if (adminUser) {
-      console.log(`🛡️  Administrador verificado: ${adminUser.email} (Estado: ${adminUser.status}, Rol: ${adminUser.role})`);
-    } else {
-      console.warn("⚠️  Advertencia: No se encontró el usuario admin@actionfitness.com.");
-    }
+    console.log("\n--- REPORTE DE AUDITORÍA FINAL ---");
+    console.log(`• Turnos registrados: ${totalWorkLogs}`);
+    console.log(`• Empleados en nómina: ${totalEmployees}`);
+    console.log(`• Usuarios en sistema: ${totalUsers} (Admin: ${adminUser?.email || "NO ENCONTRADO"})`);
+    console.log(`• Sedes oficiales activas: ${totalLocations}`);
 
-    // 6. Verificar que las Sedes permanezcan intactas
+    // 7. Listar Sedes
     const locations = await prisma.location.findMany({
       orderBy: { name: "asc" },
     });
-    console.log(`📍 Sedes disponibles en el sistema (${locations.length}):`);
     locations.forEach((l) => {
-      console.log(`   • ${l.name} (Centro de Costos: ${l.costCenterCode})`);
+      console.log(`   📍 ${l.name} (Centro de Costos: ${l.costCenterCode})`);
     });
 
     console.log("\n============================================================");
@@ -80,9 +106,10 @@ async function resetDemoData() {
   }
 }
 
-// Ejecutar si se llama directamente
-if (require.main === module) {
-  resetDemoData();
-}
+// Ejecutar directamente
+resetDemoData().catch((e) => {
+  console.error("❌ Error no controlado:", e);
+  process.exit(1);
+});
 
 export { resetDemoData };
