@@ -166,7 +166,39 @@ export function generatePayrollExcelBuffer(
     ]);
   });
 
-  // Fila Final de TOTALES: calculada estrictamente del array de filas de datos
+  // 1. Declarar variables para cada columna de totales (suma manual estricta en JavaScript)
+  let totalHed = 0;
+  let totalHen = 0;
+  let totalHedf = 0;
+  let totalHenf = 0;
+  let totalFestivo = 0;
+  let totalDiurno = 0;
+  let totalNocturno = 0;
+  let totalNocturnoFestivo = 0;
+
+  // 2. Recorrer el array de datos (dataRows) y sumar manualmente cada valor numérico
+  for (const r of dataRows) {
+    if (typeof r[7] === "number" && !isNaN(r[7])) totalHed += r[7];
+    if (typeof r[8] === "number" && !isNaN(r[8])) totalHen += r[8];
+    if (typeof r[9] === "number" && !isNaN(r[9])) totalHedf += r[9];
+    if (typeof r[10] === "number" && !isNaN(r[10])) totalHenf += r[10];
+    if (typeof r[11] === "number" && !isNaN(r[11])) totalFestivo += r[11];
+    if (typeof r[12] === "number" && !isNaN(r[12])) totalDiurno += r[12];
+    if (typeof r[13] === "number" && !isNaN(r[13])) totalNocturno += r[13];
+    if (typeof r[14] === "number" && !isNaN(r[14])) totalNocturnoFestivo += r[14];
+  }
+
+  const round2 = (val: number) => Math.round(val * 100) / 100;
+  const finalHed = round2(totalHed);
+  const finalHen = round2(totalHen);
+  const finalHedf = round2(totalHedf);
+  const finalHenf = round2(totalHenf);
+  const finalFestivo = round2(totalFestivo);
+  const finalDiurno = round2(totalDiurno);
+  const finalNocturno = round2(totalNocturno);
+  const finalNocturnoFestivo = round2(totalNocturnoFestivo);
+
+  // 3. Escribir el resultado numérico exacto (no string, no fórmula) o celda vacía ("") si da 0
   const totalRow: (string | number)[] = [
     "TOTALES",
     "",
@@ -175,24 +207,16 @@ export function generatePayrollExcelBuffer(
     "",
     "",
     "",
+    finalHed > 0 ? finalHed : "",
+    finalHen > 0 ? finalHen : "",
+    finalHedf > 0 ? finalHedf : "",
+    finalHenf > 0 ? finalHenf : "",
+    finalFestivo > 0 ? finalFestivo : "",
+    finalDiurno > 0 ? finalDiurno : "",
+    finalNocturno > 0 ? finalNocturno : "",
+    finalNocturnoFestivo > 0 ? finalNocturnoFestivo : "",
+    "",
   ];
-
-  // Sumar verticalmente columnas H a O (índices 7 a 14)
-  const colSums: (number | "")[] = [];
-  for (let c = 7; c <= 14; c++) {
-    let sum = 0;
-    for (const r of dataRows) {
-      const val = r[c];
-      if (typeof val === "number" && !isNaN(val)) {
-        sum += val;
-      }
-    }
-    const rounded = Math.round(sum * 100) / 100;
-    const finalVal = rounded > 0 ? rounded : "";
-    colSums[c] = finalVal;
-    totalRow.push(finalVal);
-  }
-  totalRow.push(""); // Col P: PERSONA QUE AUTORIZA
 
   const allRows: (string | number)[][] = [
     titleRow,
@@ -294,18 +318,15 @@ export function generatePayrollExcelBuffer(
       } else if (R === 3) {
         cell.s = subHeaderStyle;
       } else if (R === totalRowIndex) {
-        // Fila Final de TOTALES
+        // Fila Final de TOTALES: valores numéricos exactos calculados manualmente en JavaScript (sin fórmulas de Excel)
         if (C <= 6 || C === 15) {
           cell.s = totalLabelStyle;
         } else {
-          // Asignar fórmula SUM y valor exacto de la columna
-          const colLetter = XLSX.utils.encode_col(C);
-          const firstDataRow = 5; // Fila 5 es la primera fila de datos en Excel
-          const lastDataRow = 4 + dataRows.length; // Última fila de datos en Excel
+          // Eliminar cualquier fórmula de Excel
+          delete cell.f;
 
-          if (dataRows.length > 0 && typeof cell.v === "number" && cell.v > 0) {
+          if (typeof cell.v === "number" && cell.v > 0) {
             cell.t = "n";
-            cell.f = `SUM(${colLetter}${firstDataRow}:${colLetter}${lastDataRow})`;
             cell.s = totalNumberStyle;
           } else {
             cell.t = "s";

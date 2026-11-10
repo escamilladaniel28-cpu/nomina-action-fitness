@@ -117,16 +117,19 @@ describe("generatePayrollExcelBuffer", () => {
     expect(sheet["L5"]?.v).toBe("");   // FESTIVO = 0 -> celda vacía
     expect(sheet["O5"]?.v).toBe("");   // NOCTURNO FESTIVO = 0 -> celda vacía
 
-    // 6. Fila final de Totales: suma exacta de las celdas de las filas exportadas
+    // 6. Fila final de Totales: suma exacta en JavaScript de las filas exportadas (sin fórmulas)
     expect(sheet["A7"]?.v).toBe("TOTALES");
-    // Columna I (HEN): Fila 5 tiene 0.67, Fila 6 tiene "" -> Total exacto 0.67
+    // Columna I (HEN): Fila 5 tiene 0.67, Fila 6 tiene "" -> Total exacto 0.67 numérico, sin fórmula
     expect(sheet["I7"]?.v).toBe(0.67);
-    expect(sheet["I7"]?.f).toBe("SUM(I5:I6)");
-    // Columna N (NOCTURNO ORDINARIO): Fila 5 tiene 0.67, Fila 6 tiene 1.33 -> Total exacto 2.00
+    expect(sheet["I7"]?.t).toBe("n");
+    expect(sheet["I7"]?.f).toBeUndefined();
+    // Columna N (NOCTURNO ORDINARIO): Fila 5 tiene 0.67, Fila 6 tiene 1.33 -> Total exacto 2.00 numérico, sin fórmula
     expect(sheet["N7"]?.v).toBe(2);
-    expect(sheet["N7"]?.f).toBe("SUM(N5:N6)");
-    // Columna O (NOCTURNO FESTIVO): No tiene datos arriba -> Total queda vacío
+    expect(sheet["N7"]?.t).toBe("n");
+    expect(sheet["N7"]?.f).toBeUndefined();
+    // Columna O (NOCTURNO FESTIVO): No tiene datos arriba -> Total queda vacío y sin fórmula
     expect(sheet["O7"]?.v).toBe("");
+    expect(sheet["O7"]?.f).toBeUndefined();
 
     // 7. No debe existir columna Q ni R (solo 16 columnas: A a P)
     expect(sheet["Q3"]).toBeUndefined();
