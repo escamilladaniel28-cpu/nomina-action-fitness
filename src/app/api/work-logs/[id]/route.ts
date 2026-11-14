@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateShiftWithTimes } from "@/lib/calculations";
 import { isPeriodClosedForDate } from "@/lib/payroll-period-utils";
+import { logAudit } from "@/lib/audit";
 
 export async function DELETE(
   request: Request,
@@ -46,6 +47,20 @@ export async function DELETE(
 
     await prisma.workLog.delete({
       where: { id },
+    });
+
+    await logAudit({
+      userId: session.user.email,
+      action: "DELETE_WORKLOG",
+      resource: `WorkLog:${id}`,
+      oldValues: {
+        employeeId: workLog.employeeId,
+        date: workLog.date,
+        shiftType: workLog.shiftType,
+        hoursWorked: workLog.hoursWorked,
+        totalPayment: workLog.totalPayment,
+      },
+      ipAddress: request.headers.get("x-forwarded-for") || null,
     });
 
     return NextResponse.json({ message: "Registro eliminado con éxito" });
@@ -150,6 +165,33 @@ export async function PUT(
         },
         location: true,
       },
+    });
+
+    await logAudit({
+      userId: session.user.email,
+      action: "UPDATE_WORKLOG",
+      resource: `WorkLog:${id}`,
+      oldValues: {
+        shiftType: workLog.shiftType,
+        startTime1: workLog.startTime1,
+        endTime1: workLog.endTime1,
+        startTime2: workLog.startTime2,
+        endTime2: workLog.endTime2,
+        locationId: workLog.locationId,
+        hoursWorked: workLog.hoursWorked,
+        totalPayment: workLog.totalPayment,
+      },
+      newValues: {
+        shiftType: updated.shiftType,
+        startTime1: updated.startTime1,
+        endTime1: updated.endTime1,
+        startTime2: updated.startTime2,
+        endTime2: updated.endTime2,
+        locationId: updated.locationId,
+        hoursWorked: updated.hoursWorked,
+        totalPayment: updated.totalPayment,
+      },
+      ipAddress: request.headers.get("x-forwarded-for") || null,
     });
 
     return NextResponse.json({

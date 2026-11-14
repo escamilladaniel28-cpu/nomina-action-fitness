@@ -30,9 +30,19 @@ export interface WorkLog {
   startTime2?: string | null;
   endTime2?: string | null;
   authorizedBy: string;
+  updatedBy?: string | null;
   hoursWorked: number;
   isHoliday: boolean;
   isClosed?: boolean;
   totalPayment: number;
   createdAt: string;
+  // Desglose de horas detallado
+  extraDayHours?: number | null;
+  extraNightHours?: number | null;
+  extraHolidayDayHours?: number | null;
+  extraHolidayNightHours?: number | null;
+  holidayDayHours?: number | null;
+  regularHours?: number | null;
+  nightSurchargeHours?: number | null;
+  holidayNightHours?: number | null;
 }

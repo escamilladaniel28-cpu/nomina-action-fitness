@@ -63,7 +63,7 @@ export function generatePayrollPDF(
   let sumNightSurcharge = 0;
   let sumHolidayNight = 0;
 
-  const tableBody = workLogs.map((log: any) => {
+  const tableBody = workLogs.map((log: WorkLog) => {
     const isPartido = log.shiftType === "PARTIDO";
     const isDescanso = log.shiftType === "DESCANSO";
     const horaEntrada = isDescanso

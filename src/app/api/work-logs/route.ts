@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateShiftWithTimes } from "@/lib/calculations";
 import { isPeriodClosedForDate } from "@/lib/payroll-period-utils";
+import { ShiftType } from "@prisma/client";
 import {
   EXACT_SHIFTS,
   getShiftScheduleForDate,
@@ -319,7 +320,7 @@ export async function POST(request: Request) {
         employeeId,
         locationId: targetLocationId || undefined,
         date: new Date(date),
-        shiftType: shiftType as any,
+        shiftType: shiftType as ShiftType,
         startTime1: s1,
         endTime1: e1,
         startTime2: s2,

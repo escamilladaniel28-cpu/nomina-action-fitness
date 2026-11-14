@@ -212,10 +212,6 @@ describe("Motor Matemático de Nómina y Horas Extras (Colombia 2026)", () => {
       const detailed = calculateDetailedShiftHours("13:00", "21:00", null, null, false);
       const withTimes = calculateShiftWithTimes(1750905, "13:00", "21:00", null, null, false);
 
-      console.log(
-        `[VERIFICACIÓN EN CONSOLA - Turno 13:00 a 21:00]: HOD: ${detailed.regularHours}h | RN: ${detailed.nightSurchargeHours}h | HED: ${detailed.extraDayHours}h | HEN: ${detailed.extraNightHours}h | Overtime: ${withTimes.overtimeHours}h`
-      );
-
       expect(detailed.totalHours).toBe(8);
       expect(detailed.regularHours).toBe(6); // 6 Horas Diurnas Ordinarias (HOD)
       expect(detailed.nightSurchargeHours).toBe(2); // 2 Horas Nocturnas Ordinarias con Recargo (RN)

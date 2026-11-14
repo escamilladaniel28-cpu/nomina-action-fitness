@@ -127,3 +127,17 @@ model PayrollPeriod {
 
   @@index([year, month, periodType])
 }
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  // Correo o ID del usuario que realizó la acción
+  action    String   // ej. 'UPDATE_EMPLOYEE', 'UPDATE_WORKLOG', 'DELETE_WORKLOG', 'CLOSE_PERIOD'
+  resource  String   // ej. 'Employee:UUID', 'WorkLog:UUID'
+  oldValues Json?    // Snapshot previo
+  newValues Json?    // Snapshot nuevo
+  ipAddress String?  // Dirección IP de origen
+  createdAt DateTime @default(now())
+
+  @@index([resource])
+  @@index([userId])
+}

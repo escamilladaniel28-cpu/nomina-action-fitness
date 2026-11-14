@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { logAudit } from "@/lib/audit";
 import bcrypt from "bcryptjs";
 
 export const dynamic = "force-dynamic";
@@ -290,6 +291,27 @@ export async function PATCH(
       }
 
       return updatedEmp;
+    });
+
+    await logAudit({
+      userId: session.user.email,
+      action: "UPDATE_EMPLOYEE",
+      resource: `Employee:${employeeId}`,
+      oldValues: {
+        name: existingEmp.name,
+        role: existingEmp.role,
+        baseSalary: existingEmp.baseSalary,
+        locationId: existingEmp.locationId,
+        isActive: existingEmp.isActive,
+      },
+      newValues: {
+        name: result.name,
+        role: result.role,
+        baseSalary: result.baseSalary,
+        locationId: result.locationId,
+        isActive: result.isActive,
+      },
+      ipAddress: request.headers.get("x-forwarded-for") || null,
     });
 
     return NextResponse.json({
