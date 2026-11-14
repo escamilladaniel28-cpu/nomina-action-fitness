@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 
 export async function GET() {
   try {

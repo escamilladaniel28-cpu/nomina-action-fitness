@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { useSession } from "next-auth/react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Employee } from "@/types/payroll";
 import {
   ShiftTypeValue,
@@ -12,6 +14,7 @@ import {
   PAYROLL_CONSTANTS,
 } from "@/lib/constants";
 import { calculateShiftWithTimes } from "@/lib/calculations";
+import { WorkLogSchema, WorkLogFormData } from "@/lib/validations";
 import { useToast } from "@/components/ToastProvider";
 import {
   Clock,
@@ -24,7 +27,6 @@ import {
   Split,
   Sparkles,
   AlertTriangle,
-  Building2,
   MapPin,
   Lock,
 } from "lucide-react";
@@ -36,14 +38,48 @@ interface WorkLogFormProps {
 
 export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProps) {
   const toast = useToast();
-  const [employeeId, setEmployeeId] = useState<string>("");
-  const [baseSalary, setBaseSalary] = useState<number>(0);
+  const { data: session } = useSession();
+  const isEmployee = session?.user?.role === "EMPLOYEE";
+
   const [locations, setLocations] = useState<Array<{ id: string; name: string; costCenterCode: string }>>([]);
-  const [locationId, setLocationId] = useState<string>("");
-  const initialDate = new Date().toISOString().split("T")[0];
-  const [date, setDate] = useState<string>(initialDate);
-  const [shiftType, setShiftType] = useState<ShiftTypeValue>("AM");
-  const [authorizeNovedad, setAuthorizeNovedad] = useState<boolean>(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const initialDate = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const initialSchedule = useMemo(() => getShiftScheduleForDate("AM", initialDate), [initialDate]);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { isSubmitting },
+  } = useForm<WorkLogFormData>({
+    resolver: zodResolver(WorkLogSchema),
+    defaultValues: {
+      employeeId: employees[0]?.id || "",
+      locationId: employees[0]?.locationId || "",
+      date: initialDate,
+      shiftType: "AM",
+      startTime1: initialSchedule.startTime1,
+      endTime1: initialSchedule.endTime1,
+      startTime2: EXACT_SHIFTS.PARTIDO.startTime2 || "17:10",
+      endTime2: EXACT_SHIFTS.PARTIDO.endTime2 || "20:20",
+      authorizedBy: "Gerencia / Coordinación Action Fitness",
+      authorizedNovedad: false,
+    },
+  });
+
+  // Observadores de formulario en tiempo real
+  const watchedEmployeeId = watch("employeeId");
+  const watchedLocationId = watch("locationId");
+  const watchedDate = watch("date");
+  const watchedShiftType = watch("shiftType");
+  const watchedStartTime1 = watch("startTime1");
+  const watchedEndTime1 = watch("endTime1");
+  const watchedStartTime2 = watch("startTime2");
+  const watchedEndTime2 = watch("endTime2");
+  const watchedAuthorizedBy = watch("authorizedBy");
+  const watchedAuthorizedNovedad = watch("authorizedNovedad");
 
   // Cargar Sedes disponibles
   useEffect(() => {
@@ -52,124 +88,85 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
       .then((data) => {
         if (Array.isArray(data)) {
           setLocations(data);
-          if (data.length > 0 && !locationId) {
-            setLocationId(data[0].id);
+          if (data.length > 0 && !watchedLocationId) {
+            setValue("locationId", data[0].id);
           }
         }
       })
       .catch((err) => console.error("Error al cargar sedes:", err));
-  }, []);
+  }, [setValue, watchedLocationId]);
 
-  // Bloque 1 de Horas
-  const initialSchedule = getShiftScheduleForDate("AM", initialDate);
-  const [startTime1, setStartTime1] = useState<string>(initialSchedule.startTime1);
-  const [endTime1, setEndTime1] = useState<string>(initialSchedule.endTime1);
-
-  // Bloque 2 de Horas (exclusivo para PARTIDO)
-  const [startTime2, setStartTime2] = useState<string>(EXACT_SHIFTS.PARTIDO.startTime2 || "17:10");
-  const [endTime2, setEndTime2] = useState<string>(EXACT_SHIFTS.PARTIDO.endTime2 || "20:20");
-
-  // Sesión actual del usuario y control de seguridad en Persona que Autoriza
-  const { data: session } = useSession();
-  const isEmployee = session?.user?.role === "EMPLOYEE";
-
-  // Persona que autoriza
-  const [authorizedBy, setAuthorizedBy] = useState<string>("Gerencia / Coordinación Action Fitness");
-
+  // Si es empleado, fijar obligatoriamente la autorización
   useEffect(() => {
     if (isEmployee) {
-      setAuthorizedBy("Gerencia / Coordinación Action Fitness");
+      setValue("authorizedBy", "Gerencia / Coordinación Action Fitness");
     }
-  }, [isEmployee]);
-
-  // Detección automática de Festivo o Domingo según calendario colombiano
-  const holidayStatus = useMemo(() => isColombianHolidayOrSunday(date), [date]);
-  const isHoliday = holidayStatus.isHoliday;
-  const isWeekendOrHoliday = holidayStatus.isSaturday || holidayStatus.isSunday || holidayStatus.isHoliday;
-
-  // Actualizar automáticamente los horarios cuando cambia la fecha o el tipo de turno según las reglas de Action Fitness
-  useEffect(() => {
-    const schedule = getShiftScheduleForDate(shiftType, date);
-    setStartTime1(schedule.startTime1);
-    setEndTime1(schedule.endTime1);
-    if (shiftType === "PARTIDO") {
-      setStartTime2(schedule.startTime2 || "17:10");
-      setEndTime2(schedule.endTime2 || "20:20");
-    }
-  }, [date, isWeekendOrHoliday, shiftType]);
-
-  // Validación operativa de turno partido (solo lunes a viernes)
-  const partidoValidation = useMemo(() => isPartidoAllowedOnDate(date), [date]);
-
-  const [loading, setLoading] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  }, [isEmployee, setValue]);
 
   // Empleado seleccionado
   const selectedEmployee = useMemo(() => {
-    return employees.find((e) => e.id === employeeId) || employees[0] || null;
-  }, [employees, employeeId]);
+    return employees.find((e) => e.id === watchedEmployeeId) || employees[0] || null;
+  }, [employees, watchedEmployeeId]);
 
-  // Sincronizar selección inicial, salario base y sede por defecto
+  // Sincronizar selección inicial de empleado y su sede
   useEffect(() => {
-    if (employees.length > 0) {
-      const active = employees.find((e) => e.id === employeeId) || employees[0];
-      if (active) {
-        setEmployeeId(active.id);
-        setBaseSalary(active.baseSalary);
-        if (active.locationId) {
-          setLocationId(active.locationId);
-        }
+    if (employees.length > 0 && !watchedEmployeeId) {
+      const first = employees[0];
+      setValue("employeeId", first.id);
+      if (first.locationId) {
+        setValue("locationId", first.locationId);
       }
     }
-  }, [employees, employeeId]);
+  }, [employees, watchedEmployeeId, setValue]);
 
-  // Cambio de empleado en el select: actualiza id, baseSalary y sede dinámicamente
-  const handleEmployeeChange = (newEmpId: string) => {
-    setEmployeeId(newEmpId);
-    const found = employees.find((e) => e.id === newEmpId);
-    if (found) {
-      setBaseSalary(found.baseSalary);
-      if (found.locationId) {
-        setLocationId(found.locationId);
-      }
-    }
-  };
+  // Detección automática de Festivo o Domingo
+  const holidayStatus = useMemo(() => isColombianHolidayOrSunday(watchedDate || initialDate), [watchedDate, initialDate]);
+  const isHoliday = holidayStatus.isHoliday;
+  const isWeekendOrHoliday = holidayStatus.isSaturday || holidayStatus.isSunday || holidayStatus.isHoliday;
 
-  // Salario base activo garantizado
-  const activeSalary = baseSalary > 0 ? baseSalary : (selectedEmployee?.baseSalary || 0);
-
-  // Autocompletar horarios al cambiar el tipo de turno (sensible a fin de semana y festivos)
+  // Actualizar automáticamente los horarios cuando cambia fecha o tipo de turno
   const handleShiftChange = (newShift: ShiftTypeValue) => {
-    setShiftType(newShift);
-    const schedule = getShiftScheduleForDate(newShift, date);
-    setStartTime1(schedule.startTime1);
-    setEndTime1(schedule.endTime1);
+    setValue("shiftType", newShift);
+    const schedule = getShiftScheduleForDate(newShift, watchedDate || initialDate);
+    setValue("startTime1", schedule.startTime1);
+    setValue("endTime1", schedule.endTime1);
     if (newShift === "PARTIDO") {
-      setStartTime2(schedule.startTime2 || "17:10");
-      setEndTime2(schedule.endTime2 || "20:20");
+      setValue("startTime2", schedule.startTime2 || "17:10");
+      setValue("endTime2", schedule.endTime2 || "20:20");
     }
   };
 
-  const isPartido = shiftType === "PARTIDO";
-  const isDescanso = shiftType === "DESCANSO";
+  const handleEmployeeChange = (newEmpId: string) => {
+    setValue("employeeId", newEmpId);
+    const found = employees.find((e) => e.id === newEmpId);
+    if (found?.locationId) {
+      setValue("locationId", found.locationId);
+    }
+  };
+
+  const isPartido = watchedShiftType === "PARTIDO";
+  const isDescanso = watchedShiftType === "DESCANSO";
   const isCoach = selectedEmployee?.role === "COACH" || selectedEmployee?.role === "COACH_PRO";
 
-  // Horario Único de Fin de Semana (Coaches):
-  // Si es COACH o COACH_PRO y la fecha es fin de semana o festivo, el turno permitido por defecto es AM (07:00 a 13:00)
-  // A menos que se active "Autorizar Novedad" para eventos especiales en la tarde (PM).
+  // Validación operativa de turno partido (solo lunes a viernes)
+  const partidoValidation = useMemo(() => isPartidoAllowedOnDate(watchedDate || initialDate), [watchedDate, initialDate]);
+
+  // Horario Único de Fin de Semana (Coaches)
   useEffect(() => {
     if (isCoach && isWeekendOrHoliday) {
-      if (!authorizeNovedad && (shiftType === "PM" || shiftType === "PARTIDO" || shiftType === "INTERMEDIO")) {
+      if (!watchedAuthorizedNovedad && (watchedShiftType === "PM" || watchedShiftType === "PARTIDO" || watchedShiftType === "INTERMEDIO")) {
         handleShiftChange("AM");
       }
     }
-  }, [isCoach, isWeekendOrHoliday, authorizeNovedad, shiftType]);
+  }, [isCoach, isWeekendOrHoliday, watchedAuthorizedNovedad, watchedShiftType]);
 
   useEffect(() => {
     if (!isWeekendOrHoliday) {
-      setAuthorizeNovedad(false);
+      setValue("authorizedNovedad", false);
     }
-  }, [isWeekendOrHoliday]);
+  }, [isWeekendOrHoliday, setValue]);
+
+  const activeSalary = selectedEmployee?.baseSalary || 0;
 
   // Cálculo en tiempo real con tiempos exactos y salario real del empleado
   const preview = useMemo(() => {
@@ -195,29 +192,28 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
     }
     return calculateShiftWithTimes(
       activeSalary,
-      startTime1,
-      endTime1,
-      isPartido ? startTime2 : null,
-      isPartido ? endTime2 : null,
+      watchedStartTime1 || "05:00",
+      watchedEndTime1 || "13:00",
+      isPartido ? watchedStartTime2 : null,
+      isPartido ? watchedEndTime2 : null,
       isHoliday
     );
-  }, [activeSalary, selectedEmployee, startTime1, endTime1, startTime2, endTime2, isPartido, isDescanso, isHoliday]);
+  }, [activeSalary, selectedEmployee, watchedStartTime1, watchedEndTime1, watchedStartTime2, watchedEndTime2, isPartido, isDescanso, isHoliday]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (data: WorkLogFormData) => {
     if (!selectedEmployee) {
       setFeedback({ type: "error", message: "Selecciona un empleado primero." });
       return;
     }
 
-    if (!authorizedBy.trim()) {
+    if (!data.authorizedBy?.trim()) {
       setFeedback({ type: "error", message: "Indica el nombre de la persona que autoriza." });
       return;
     }
 
     // Validación de Turno Partido: solo lunes a viernes
     if (isPartido) {
-      const validation = isPartidoAllowedOnDate(date);
+      const validation = isPartidoAllowedOnDate(data.date);
       if (!validation.allowed) {
         setFeedback({
           type: "error",
@@ -228,10 +224,11 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
     }
 
     // Validación Horario Único de Fin de Semana para Coaches
-    if (isCoach && isWeekendOrHoliday && shiftType === "PM" && !authorizeNovedad) {
+    if (isCoach && isWeekendOrHoliday && data.shiftType === "PM" && !data.authorizedNovedad) {
       setFeedback({
         type: "error",
-        message: "Los fines de semana y festivos no hay servicio de coach en la tarde. Marca la casilla 'Autorizar Novedad' si se trata de un evento especial.",
+        message:
+          "Los fines de semana y festivos no hay servicio de coach en la tarde. Marca la casilla 'Autorizar Novedad' si se trata de un evento especial.",
       });
       return;
     }
@@ -244,50 +241,48 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
       return;
     }
 
-    setLoading(true);
     setFeedback(null);
 
     try {
-      const s1 = isDescanso ? "00:00" : startTime1;
-      const e1 = isDescanso ? "00:00" : endTime1;
+      const s1 = isDescanso ? "00:00" : data.startTime1;
+      const e1 = isDescanso ? "00:00" : data.endTime1;
 
       const res = await fetch("/api/work-logs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           employeeId: selectedEmployee.id,
-          locationId: locationId || undefined,
-          date,
-          shiftType,
+          locationId: data.locationId || undefined,
+          date: data.date,
+          shiftType: data.shiftType,
           startTime1: s1,
           endTime1: e1,
-          startTime2: isPartido ? startTime2 : null,
-          endTime2: isPartido ? endTime2 : null,
-          authorizedBy: authorizedBy.trim(),
-          authorizedNovedad: authorizeNovedad,
+          startTime2: isPartido ? data.startTime2 : null,
+          endTime2: isPartido ? data.endTime2 : null,
+          authorizedBy: data.authorizedBy.trim(),
+          authorizedNovedad: data.authorizedNovedad,
           isHoliday,
         }),
       });
 
-      const data = await res.json();
+      const resData = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Ocurrió un error al registrar el turno, intenta de nuevo");
+        throw new Error(resData.error || "Ocurrió un error al registrar el turno, intenta de nuevo");
       }
 
       toast.success("¡Turno registrado exitosamente!");
       setFeedback({
         type: "success",
-        message: `¡Turno ${shiftType} registrado! Duración: ${data.calculation.formattedDuration} | Total: $${data.workLog.totalPayment.toLocaleString("es-CO")} COP`,
+        message: `¡Turno ${data.shiftType} registrado! Duración: ${resData.calculation.formattedDuration} | Total: $${resData.workLog.totalPayment.toLocaleString("es-CO")} COP`,
       });
       onLogCreated();
     } catch (err: any) {
-      const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
-        ? err.message
-        : "Ocurrió un error, intenta de nuevo";
+      const msg =
+        err.message && !err.message.includes("Prisma") && !err.message.includes("500")
+          ? err.message
+          : "Ocurrió un error, intenta de nuevo";
       setFeedback({ type: "error", message: msg });
       toast.error(msg);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -326,7 +321,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Campo Empleado */}
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
@@ -335,9 +330,8 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
           </label>
           <select
             id="employee-select"
-            value={employeeId || (selectedEmployee?.id ?? "")}
+            value={watchedEmployeeId || (selectedEmployee?.id ?? "")}
             onChange={(e) => handleEmployeeChange(e.target.value)}
-            required
             className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer truncate"
           >
             {employees.map((emp) => (
@@ -368,9 +362,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
             </span>
           </label>
           <select
-            value={locationId}
-            onChange={(e) => setLocationId(e.target.value)}
-            required
+            {...register("locationId")}
             className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer"
           >
             {locations.length === 0 ? (
@@ -394,9 +386,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
             </label>
             <input
               type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
+              {...register("date")}
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer"
             />
           </div>
@@ -407,14 +397,14 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               Tipo de Turno *
             </label>
             <select
-              value={shiftType}
+              value={watchedShiftType}
               onChange={(e) => handleShiftChange(e.target.value as ShiftTypeValue)}
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer"
             >
               <option value="AM">
                 AM ({isWeekendOrHoliday ? "07:00 a 13:00 - 6 horas" : "05:00 a 13:00 - 8 horas"})
               </option>
-              {(!isCoach || !isWeekendOrHoliday || authorizeNovedad) ? (
+              {!isCoach || !isWeekendOrHoliday || watchedAuthorizedNovedad ? (
                 <option value="PM">
                   PM ({isWeekendOrHoliday ? "13:00 a 21:00 - Novedad / Evento Especial" : "13:00 a 21:00 - 8 horas"})
                 </option>
@@ -434,11 +424,11 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
           </div>
         </div>
 
-        {/* Casilla de Autorizar Novedad (Excepción por Evento Especial en Fines de Semana / Festivos) */}
+        {/* Casilla de Autorizar Novedad */}
         {isCoach && isWeekendOrHoliday && (
           <div
             className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-              authorizeNovedad
+              watchedAuthorizedNovedad
                 ? "bg-amber-50/95 border-amber-300 text-amber-950 shadow-xs"
                 : "bg-slate-50 border-slate-200 text-slate-700"
             }`}
@@ -446,13 +436,13 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
             <div className="flex items-start gap-2.5">
               <Sparkles
                 className={`w-4 h-4 shrink-0 mt-0.5 ${
-                  authorizeNovedad ? "text-amber-600" : "text-slate-400"
+                  watchedAuthorizedNovedad ? "text-amber-600" : "text-slate-400"
                 }`}
               />
               <div className="text-xs">
                 <p className="font-bold flex items-center gap-1.5">
                   Horario de Fin de Semana: Turno AM (07:00 a 13:00)
-                  {authorizeNovedad && (
+                  {watchedAuthorizedNovedad && (
                     <span className="px-2 py-0.2 bg-amber-200 text-amber-900 rounded-full text-[10px] font-black uppercase">
                       Novedad Autorizada
                     </span>
@@ -467,13 +457,13 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
             <label className="flex items-center gap-2 cursor-pointer shrink-0 bg-white px-3 py-2 rounded-lg border border-slate-300 hover:border-amber-400 shadow-xs transition-colors">
               <input
                 type="checkbox"
-                checked={authorizeNovedad}
+                checked={Boolean(watchedAuthorizedNovedad)}
                 onChange={(e) => {
                   const checked = e.target.checked;
-                  setAuthorizeNovedad(checked);
+                  setValue("authorizedNovedad", checked);
                   if (checked) {
                     handleShiftChange("PM");
-                  } else if (shiftType === "PM") {
+                  } else if (watchedShiftType === "PM") {
                     handleShiftChange("AM");
                   }
                 }}
@@ -509,10 +499,8 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               </label>
               <input
                 type="time"
-                required={!isDescanso}
                 disabled={isDescanso}
-                value={isDescanso ? "00:00" : startTime1}
-                onChange={(e) => setStartTime1(e.target.value)}
+                {...register("startTime1")}
                 className={`w-full px-3 py-2 rounded-lg text-sm font-bold shadow-sm ${
                   isDescanso
                     ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed select-none"
@@ -526,10 +514,8 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
               </label>
               <input
                 type="time"
-                required={!isDescanso}
                 disabled={isDescanso}
-                value={isDescanso ? "00:00" : endTime1}
-                onChange={(e) => setEndTime1(e.target.value)}
+                {...register("endTime1")}
                 className={`w-full px-3 py-2 rounded-lg text-sm font-bold shadow-sm ${
                   isDescanso
                     ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed select-none"
@@ -560,9 +546,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
                 </label>
                 <input
                   type="time"
-                  required={isPartido}
-                  value={startTime2}
-                  onChange={(e) => setStartTime2(e.target.value)}
+                  {...register("startTime2")}
                   className="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm"
                 />
               </div>
@@ -572,9 +556,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
                 </label>
                 <input
                   type="time"
-                  required={isPartido}
-                  value={endTime2}
-                  onChange={(e) => setEndTime2(e.target.value)}
+                  {...register("endTime2")}
                   className="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm"
                 />
               </div>
@@ -582,7 +564,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
           </div>
         )}
 
-        {/* Alerta de restricción para Turnos Partidos en Fin de Semana o Festivo */}
+        {/* Alerta de restricción para Turnos Partidos */}
         {isPartido && !partidoValidation.allowed && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs flex items-start gap-3 shadow-xs animate-in fade-in">
             <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
@@ -594,7 +576,7 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
                 Los turnos partidos solo se laboran de lunes a viernes.
               </p>
               <p className="text-[11px] text-red-600 mt-0.5">
-                La fecha seleccionada ({date}) corresponde a fin de semana o día festivo oficial.
+                La fecha seleccionada ({watchedDate}) corresponde a fin de semana o día festivo oficial.
               </p>
             </div>
           </div>
@@ -615,11 +597,9 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
           </label>
           <input
             type="text"
-            required
             readOnly={isEmployee}
             placeholder="Ej. Andrés Ramírez (Supervisor)"
-            value={authorizedBy}
-            onChange={(e) => !isEmployee && setAuthorizedBy(e.target.value)}
+            {...register("authorizedBy")}
             className={`w-full px-3.5 py-2.5 rounded-xl text-sm font-medium shadow-sm transition-all ${
               isEmployee
                 ? "bg-slate-100/90 text-slate-600 border border-slate-200 cursor-not-allowed select-none font-semibold"
@@ -771,19 +751,19 @@ export default function WorkLogForm({ employees, onLogCreated }: WorkLogFormProp
         <button
           type="submit"
           disabled={
-            loading ||
+            isSubmitting ||
             !selectedEmployee ||
             (isPartido && !partidoValidation.allowed) ||
-            (isCoach && isWeekendOrHoliday && shiftType === "PM" && !authorizeNovedad) ||
+            (isCoach && isWeekendOrHoliday && watchedShiftType === "PM" && !watchedAuthorizedNovedad) ||
             (preview ? preview.overtimeHours > PAYROLL_CONSTANTS.MAX_DAILY_OVERTIME_HOURS : false)
           }
           className="w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-sm rounded-xl transition-all shadow-md shadow-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
         >
-          {loading
+          {isSubmitting
             ? "Guardando..."
             : isPartido && !partidoValidation.allowed
             ? "Turno no permitido en fin de semana"
-            : isCoach && isWeekendOrHoliday && shiftType === "PM" && !authorizeNovedad
+            : isCoach && isWeekendOrHoliday && watchedShiftType === "PM" && !watchedAuthorizedNovedad
             ? "Turno PM no permitido (Requiere Autorizar Novedad)"
             : "Guardar Registro de Turno"}
         </button>

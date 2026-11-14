@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 import bcrypt from "bcryptjs";
 import { Role } from "@prisma/client";
 import { SMMLV_2026 } from "@/lib/constants";

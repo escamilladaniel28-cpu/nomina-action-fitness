@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { UserPlus, X, Users, CreditCard } from "lucide-react";
-import { RoleValue } from "@/lib/constants";
+import { EmployeeSchema, EmployeeFormData } from "@/lib/validations";
 import { useToast } from "@/components/ToastProvider";
 
 interface NewEmployeeModalProps {
@@ -17,62 +19,51 @@ export default function NewEmployeeModal({
   onEmployeeCreated,
 }: NewEmployeeModalProps) {
   const toast = useToast();
-  const [name, setName] = useState("");
-  const [documentNumber, setDocumentNumber] = useState("");
-  const [role, setRole] = useState<RoleValue>("COACH");
-  const [baseSalary, setBaseSalary] = useState("1750000");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<EmployeeFormData>({
+    resolver: zodResolver(EmployeeSchema),
+    defaultValues: {
+      name: "",
+      documentNumber: "",
+      role: "COACH",
+      baseSalary: 1750000,
+    },
+  });
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-
-    const cleanSalaryStr = String(baseSalary).trim().replace(/\$/g, "").replace(/\s/g, "");
-    const normalizedSalary = /^\d{1,3}(\.\d{3})+$/.test(cleanSalaryStr)
-      ? cleanSalaryStr.replace(/\./g, "")
-      : cleanSalaryStr.replace(/,/g, ".");
-    const salaryNum = parseFloat(normalizedSalary);
-
-    if (isNaN(salaryNum) || salaryNum <= 0) {
-      setError("Por favor ingresa un salario base válido mayor a 0");
-      setLoading(false);
-      return;
-    }
-
+  const onSubmit = async (data: EmployeeFormData) => {
     try {
       const res = await fetch("/api/employees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
-          documentNumber: documentNumber.trim() || "1000000000",
-          role,
-          baseSalary: salaryNum,
+          name: data.name,
+          documentNumber: data.documentNumber.trim() || "1000000000",
+          role: data.role,
+          baseSalary: data.baseSalary,
         }),
       });
 
-      const data = await res.json();
+      const resData = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Ocurrió un error al crear el colaborador, intenta de nuevo");
+        throw new Error(resData.error || "Ocurrió un error al crear el colaborador, intenta de nuevo");
       }
 
       toast.success("¡Colaborador creado exitosamente!");
-      setName("");
-      setDocumentNumber("");
+      reset();
       onEmployeeCreated();
       onClose();
     } catch (err: any) {
       const msg = err.message && !err.message.includes("Prisma") && !err.message.includes("500")
         ? err.message
         : "Ocurrió un error, intenta de nuevo";
-      setError(msg);
       toast.error(msg);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -86,31 +77,28 @@ export default function NewEmployeeModal({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg shrink-0"
+            className="text-slate-400 hover:text-white p-1 rounded-lg shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
-          {error && (
-            <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200">
-              {error}
-            </div>
-          )}
-
+        <form onSubmit={handleSubmit(onSubmit)} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Nombre Completo *
             </label>
             <input
               type="text"
-              required
               placeholder="Ej. Laura Sofía Ortiz"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              {...register("name")}
+              className={`w-full px-3 py-2 bg-slate-50 border rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 font-medium ${
+                errors.name ? "border-red-500 focus:ring-red-200" : "border-slate-300 focus:ring-blue-500"
+              }`}
             />
+            {errors.name && (
+              <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.name.message}</p>
+            )}
           </div>
 
           <div>
@@ -120,12 +108,15 @@ export default function NewEmployeeModal({
             </label>
             <input
               type="text"
-              required
               placeholder="Ej. 1045892301"
-              value={documentNumber}
-              onChange={(e) => setDocumentNumber(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              {...register("documentNumber")}
+              className={`w-full px-3 py-2 bg-slate-50 border rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 font-medium ${
+                errors.documentNumber ? "border-red-500 focus:ring-red-200" : "border-slate-300 focus:ring-blue-500"
+              }`}
             />
+            {errors.documentNumber && (
+              <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.documentNumber.message}</p>
+            )}
           </div>
 
           <div>
@@ -133,14 +124,15 @@ export default function NewEmployeeModal({
               Rol del Colaborador *
             </label>
             <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as RoleValue)}
+              {...register("role")}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium cursor-pointer"
             >
               <option value="COACH">COACH (Entrenador)</option>
               <option value="COACH_PRO">COACH PRO (Entrenador Especializado)</option>
-              {/* Fase 2: ASEADOR y ASESOR */}
             </select>
+            {errors.role && (
+              <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.role.message}</p>
+            )}
           </div>
 
           <div>
@@ -151,11 +143,14 @@ export default function NewEmployeeModal({
               type="number"
               min="0"
               step="any"
-              required
-              value={baseSalary}
-              onChange={(e) => setBaseSalary(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              {...register("baseSalary", { valueAsNumber: true })}
+              className={`w-full px-3 py-2 bg-slate-50 border rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 font-medium ${
+                errors.baseSalary ? "border-red-500 focus:ring-red-200" : "border-slate-300 focus:ring-blue-500"
+              }`}
             />
+            {errors.baseSalary && (
+              <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.baseSalary.message}</p>
+            )}
           </div>
 
           <div className="pt-2 flex justify-end gap-2">
@@ -168,11 +163,11 @@ export default function NewEmployeeModal({
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={isSubmitting}
               className="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-500/20 flex items-center gap-1.5 disabled:opacity-50 transition-all cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              {loading ? "Guardando..." : "Guardar Colaborador"}
+              {isSubmitting ? "Guardando..." : "Guardar Colaborador"}
             </button>
           </div>
         </form>
