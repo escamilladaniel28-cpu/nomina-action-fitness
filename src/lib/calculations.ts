@@ -146,23 +146,24 @@ export function formatMinutesToHours(minutes: number): string {
 
 /**
  * Calcula el valor de la hora ordinaria a partir del salario base mensual (divisor 210 hrs para 2026).
- * Retorna el valor en punto flotante exacto sin redondeos previos.
+ * Aplica redondeo previo del valor de la hora a 4 decimales (ej. $1.750.905 / 210 = 8337.6429)
+ * para alinear centavos exactamente con el sistema contable de la empresa en recargos y horas extras.
  */
 export function calculateHourlyRate(baseSalary: number): number {
   if (baseSalary <= 0) return 0;
-  return baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR;
+  const raw = baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR;
+  return Math.round(raw * 10000) / 10000;
 }
 
 /**
  * Calcula el valor del Recargo Nocturno Ordinario (35% CST Art. 168):
- * Fórmula estricta con punto flotante exacto:
- * (nightHours * (baseSalary / 210) * 0.35)
- * El redondeo (Math.round) se realiza únicamente al final para el valor total en pesos COP.
+ * Aplica el valor hora con 4 decimales: (nightHours * calculateHourlyRate(baseSalary) * 0.35)
+ * Redondeo final al entero más cercano en pesos COP.
  * 
- * NOTA DE CALIBRACIÓN (Ajuste de los $32 pesos):
- * Evita redondear la tarifa por hora de forma intermedia. Para 26 horas nocturnas con
- * SMMLV 2026 ($1.750.905), el cálculo exacto es 26 * (1750905 / 210) * 0.35 = 75.872,55 COP,
- * que redondea al entero final en exactamente $75.873 COP sin discrepancias contables.
+ * NOTA DE CALIBRACIÓN:
+ * Con SMMLV 2026 ($1.750.905), valor hora a 4 decimales = 8337.6429:
+ * - 20 horas nocturnas: 20 * 8337.6429 * 0.35 = 58363.5003 -> $58.364 COP (alineado con recibo real)
+ * - 26 horas nocturnas: 26 * 8337.6429 * 0.35 = 75872.55039 -> $75.873 COP
  * 
  * Admite firma flexible: calculateNightSurcharge(baseSalary, nightHours) o calculateNightSurcharge(nightHours)
  */
@@ -183,22 +184,20 @@ export function calculateNightSurcharge(
   }
 
   if (baseSalary <= 0 || nightHours <= 0) return 0;
-  const exact =
-    nightHours *
-    (baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR) *
-    PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE;
+  const hourlyRate = calculateHourlyRate(baseSalary);
+  const exact = nightHours * hourlyRate * PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE;
   return Math.round(exact);
 }
 
 /**
  * Calcula el valor del trabajo en Dominical o Festivo (factor 1.90x legal Action Fitness / CST Art. 179):
- * Fórmula estricta con punto flotante exacto:
- * (holidayHours * (baseSalary / 210) * 1.90)
- * El redondeo (Math.round) se realiza únicamente al final para el valor total en pesos COP.
+ * Aplica el valor hora con 4 decimales: (holidayHours * calculateHourlyRate(baseSalary) * 1.90)
+ * Redondeo final al entero más cercano en pesos COP.
  */
 export function calculateHolidayPay(baseSalary: number, holidayHours: number): number {
   if (baseSalary <= 0 || holidayHours <= 0) return 0;
-  const exact = holidayHours * (baseSalary / PAYROLL_CONSTANTS.MONTHLY_HOURS_DIVISOR) * PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER;
+  const hourlyRate = calculateHourlyRate(baseSalary);
+  const exact = holidayHours * hourlyRate * PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER;
   return Math.round(exact);
 }
 

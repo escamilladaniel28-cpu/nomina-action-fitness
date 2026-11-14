@@ -138,10 +138,10 @@ describe("Motor Matemático de Nómina y Horas Extras (Colombia 2026)", () => {
   const BASE_SALARY = 1750905;
 
   describe("Cálculo de Valor Hora Ordinaria", () => {
-    it("debe calcular el valor hora con el divisor legal de 210 horas sin redondeo prematuro", () => {
+    it("debe calcular el valor hora con el divisor legal de 210 horas redondeado a 4 decimales (8337.6429)", () => {
       const rate = calculateHourlyRate(BASE_SALARY);
-      // 1750905 / 210 = 8337.642857142857
-      expect(rate).toBeCloseTo(8337.6428, 3);
+      // 1750905 / 210 = 8337.642857142857 -> redondeo contable a 4 decimales = 8337.6429
+      expect(rate).toBe(8337.6429);
     });
 
     it("debe retornar 0 para salarios menores o iguales a 0", () => {
@@ -151,8 +151,13 @@ describe("Motor Matemático de Nómina y Horas Extras (Colombia 2026)", () => {
   });
 
   describe("Ajuste de los $32 pesos y Recargo Nocturno Ordinario (35%)", () => {
+    it("debe calcular exactamente $58,364 COP para 20 horas nocturnas (desprendible Milton Nov 01-15)", () => {
+      // 20 * 8337.6429 * 0.35 = 58363.5003 -> Math.round = 58364
+      expect(calculateNightSurcharge(BASE_SALARY, 20)).toBe(58364);
+    });
+
     it("debe calcular exactamente $75,873 COP para 26 horas nocturnas sin redondeos intermedios", () => {
-      // Cálculo: 26 * (1750905 / 210) * 0.35 = 75872.55 -> Math.round = 75873
+      // Cálculo: 26 * 8337.6429 * 0.35 = 75872.55039 -> Math.round = 75873
       const surchargeWithSalary = calculateNightSurcharge(BASE_SALARY, 26);
       expect(surchargeWithSalary).toBe(75873);
 
@@ -314,7 +319,7 @@ describe("Motor Matemático de Nómina y Horas Extras (Colombia 2026)", () => {
 
       // Verificación de pago con salario mínimo ($1.750.905 / 210 = ~8.337,64 COP/h)
       const baseSalary = 1750905;
-      const hourlyRate = baseSalary / 210;
+      const hourlyRate = calculateHourlyRate(baseSalary);
       const shiftCalc = calculateShiftWithTimes(baseSalary, "22:00", "06:00", null, null, false, true);
       
       // 2h con recargo ordinario (1.35x) y 6h con recargo festivo (2.25x = 1.90 + 0.35)

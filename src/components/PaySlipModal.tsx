@@ -23,6 +23,7 @@ import {
   splitDayAndNightMinutes,
   calculateShiftWithTimes,
   calculateNightSurcharge,
+  calculateHourlyRate,
 } from "@/lib/calculations";
 import {
   SMMLV_2026,
@@ -186,9 +187,8 @@ export default function PaySlipModal({
     const nightHours = Math.round((totalNightMin / 60) * 100) / 100;
     const otHours = Math.round((totalOtMin / 60) * 100) / 100;
 
-    // Recargo nocturno ordinario: 35% del valor hora
-    // Cálculo con punto flotante exacto sin redondeos intermedios: (horas * (baseSalary / 210) * 0.35)
-    const exactHourlyRate = employee.baseSalary / 210;
+    // Recargo nocturno ordinario: 35% del valor hora (con 4 decimales según estándar contable)
+    const exactHourlyRate = calculateHourlyRate(employee.baseSalary);
     const nightSurcharge = Math.round((totalNightMin / 60) * exactHourlyRate * 0.35);
     const otPay = Math.round((totalOtMin / 60) * exactHourlyRate * 1.25);
     const totalSupplementary = nightSurcharge + otPay;
