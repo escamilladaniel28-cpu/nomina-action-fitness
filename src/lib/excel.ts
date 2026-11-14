@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx-js-style";
 import { WorkLog } from "@/types/payroll";
 import { calculateDetailedShiftHours } from "./calculations";
+import { isNextDayHolidayOrSunday } from "./constants";
 
 function formatRole(role?: string | null): string {
   if (!role) return "Coach";
@@ -124,12 +125,14 @@ export function generatePayrollExcelBuffer(
 
     const actividadDesarrollada = formatRole(log.employee?.role);
 
+    const isNextDayHoliday = isNextDayHolidayOrSunday(log.date);
     const hours = calculateDetailedShiftHours(
       log.startTime1,
       log.endTime1,
       isPartido ? log.startTime2 : null,
       isPartido ? log.endTime2 : null,
-      Boolean(log.isHoliday)
+      Boolean(log.isHoliday),
+      isNextDayHoliday
     );
 
     const extraDay = (log.extraDayHours ?? hours.extraDayHours) || 0;

@@ -216,7 +216,8 @@ export function calculateShiftWithTimes(
   endTime1: string,
   startTime2?: string | null,
   endTime2?: string | null,
-  isHoliday: boolean = false
+  isHoliday: boolean = false,
+  isNextDayHoliday: boolean = false
 ): ShiftCalculationResult {
   const hourlyRate = calculateHourlyRate(baseSalary);
   const s1 = normalizeTimeString(startTime1);
@@ -251,9 +252,12 @@ export function calculateShiftWithTimes(
   // Jornada ordinaria legal estándar: 8 horas completas (480 minutos)
   const standardMinutes = PAYROLL_CONSTANTS.STANDARD_SHIFT_HOURS * 60; // 480 min
 
-  let regDayMinutes = 0;
-  let regNightMinutes = 0;
-  let otMinutes = 0;
+  let regDayRegularMinutes = 0;
+  let regDayHolidayMinutes = 0;
+  let regNightRegularMinutes = 0;
+  let regNightHolidayMinutes = 0;
+  let otRegularMinutes = 0;
+  let otHolidayMinutes = 0;
   let minuteCount = 0;
 
   const processInterval = (startStr: string, endStr: string) => {
@@ -271,17 +275,31 @@ export function calculateShiftWithTimes(
     for (let i = startMin; i < endMin; i++) {
       const minOfDay = i % (24 * 60);
       const isNight = minOfDay >= nightStart || minOfDay < nightEnd;
+      const isMinuteNextDay = i >= 24 * 60;
+      const minuteIsHoliday = isMinuteNextDay ? isNextDayHoliday : isHoliday;
 
       // REGLA LEGAL ESTRICTA: Las primeras 8 horas completas (≤ 480 min) son ordinarias.
       // Cero horas extras dentro de los 480 minutos. Solo a partir del minuto 481 se generan extras.
       if (minuteCount < standardMinutes) {
-        if (isNight) {
-          regNightMinutes++;
+        if (minuteIsHoliday) {
+          if (isNight) {
+            regNightHolidayMinutes++;
+          } else {
+            regDayHolidayMinutes++;
+          }
         } else {
-          regDayMinutes++;
+          if (isNight) {
+            regNightRegularMinutes++;
+          } else {
+            regDayRegularMinutes++;
+          }
         }
       } else {
-        otMinutes++;
+        if (minuteIsHoliday) {
+          otHolidayMinutes++;
+        } else {
+          otRegularMinutes++;
+        }
       }
       minuteCount++;
     }
@@ -296,35 +314,35 @@ export function calculateShiftWithTimes(
   const hoursWorked = Math.round((totalMinutes / 60) * 100) / 100;
   const formattedDuration = formatMinutesToHours(totalMinutes);
 
+  const regDayMinutes = regDayRegularMinutes + regDayHolidayMinutes;
+  const regNightMinutes = regNightRegularMinutes + regNightHolidayMinutes;
   const regularDayHours = Math.round((regDayMinutes / 60) * 100) / 100;
   const regularNightHours = Math.round((regNightMinutes / 60) * 100) / 100;
   const regularHours = Math.round((regularDayHours + regularNightHours) * 100) / 100;
-  const overtimeHours = Math.max(0, Math.round((otMinutes / 60) * 100) / 100);
+  const overtimeHours = Math.max(0, Math.round(((otRegularMinutes + otHolidayMinutes) / 60) * 100) / 100);
 
   // Multiplicador base diurno
   const dayMultiplier = isHoliday
     ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER
     : PAYROLL_CONSTANTS.REGULAR_MULTIPLIER;
 
-  // Multiplicador nocturno ordinario (factor 35% de recargo = 1.35x en día hábil)
-  const nightMultiplier = isHoliday
-    ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER + PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE
-    : PAYROLL_CONSTANTS.NIGHT_ORDINARY_MULTIPLIER;
-
   // Pago de horas ordinarias diurnas (usando minutos exactos en punto flotante sin truncar)
-  const regularDayPayment = (regDayMinutes / 60) * hourlyRate * dayMultiplier;
+  const regularDayPayment =
+    (regDayRegularMinutes / 60) * hourlyRate * PAYROLL_CONSTANTS.REGULAR_MULTIPLIER +
+    (regDayHolidayMinutes / 60) * hourlyRate * PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER;
 
-  // Pago de horas ordinarias nocturnas (Recargo Nocturno Ordinario con minutos exactos)
-  const regularNightPayment = (regNightMinutes / 60) * hourlyRate * nightMultiplier;
+  // Pago de horas ordinarias nocturnas (Recargo Nocturno Ordinario 1.35x y Festivo RNF 2.25x)
+  const regularNightPayment =
+    (regNightRegularMinutes / 60) * hourlyRate * PAYROLL_CONSTANTS.NIGHT_ORDINARY_MULTIPLIER +
+    (regNightHolidayMinutes / 60) * hourlyRate * (PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER + PAYROLL_CONSTANTS.NIGHT_SURCHARGE_RATE);
 
   const regularPayment = regularDayPayment + regularNightPayment;
 
   // Pago de horas extras
-  const overtimeMultiplier = isHoliday
-    ? PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER * PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER
-    : PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER;
+  const overtimePayment =
+    (otRegularMinutes / 60) * hourlyRate * PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER +
+    (otHolidayMinutes / 60) * hourlyRate * (PAYROLL_CONSTANTS.HOLIDAY_MULTIPLIER * PAYROLL_CONSTANTS.OVERTIME_DAY_MULTIPLIER);
 
-  const overtimePayment = (otMinutes / 60) * hourlyRate * overtimeMultiplier;
   const totalPayment = Math.round(regularPayment + overtimePayment);
 
   return {
@@ -449,7 +467,8 @@ export function calculateDetailedShiftHours(
   endTime1: string,
   startTime2?: string | null,
   endTime2?: string | null,
-  isHoliday: boolean = false
+  isHoliday: boolean = false,
+  isNextDayHoliday: boolean = false
 ): DetailedShiftHours {
   const s1 = normalizeTimeString(startTime1);
   const e1 = normalizeTimeString(endTime1);
@@ -477,10 +496,14 @@ export function calculateDetailedShiftHours(
   // Jornada máxima ordinaria: 8 horas (480 minutos)
   const standardMinutes = PAYROLL_CONSTANTS.STANDARD_SHIFT_HOURS * 60; // 480 min
 
-  let ordDayMinutes = 0;
-  let ordNightMinutes = 0;
-  let otDayMinutes = 0;
-  let otNightMinutes = 0;
+  let ordDayRegularMinutes = 0;
+  let ordDayHolidayMinutes = 0;
+  let ordNightRegularMinutes = 0;
+  let ordNightHolidayMinutes = 0;
+  let otDayRegularMinutes = 0;
+  let otDayHolidayMinutes = 0;
+  let otNightRegularMinutes = 0;
+  let otNightHolidayMinutes = 0;
   let minuteCount = 0;
 
   const processInterval = (startStr: string, endStr: string) => {
@@ -498,20 +521,38 @@ export function calculateDetailedShiftHours(
     for (let i = startMin; i < endMin; i++) {
       const minOfDay = i % (24 * 60);
       const isNight = minOfDay >= nightStart || minOfDay < nightEnd;
+      const isMinuteNextDay = i >= 24 * 60;
+      const minuteIsHoliday = isMinuteNextDay ? isNextDayHoliday : isHoliday;
 
       // REGLA LEGAL ESTRICTA: Las primeras 8 horas completas (≤ 480 min) son ordinarias.
       // Cero horas extras dentro de los 480 minutos. Solo a partir del minuto 481 se generan extras.
       if (minuteCount < standardMinutes) {
-        if (isNight) {
-          ordNightMinutes++;
+        if (minuteIsHoliday) {
+          if (isNight) {
+            ordNightHolidayMinutes++;
+          } else {
+            ordDayHolidayMinutes++;
+          }
         } else {
-          ordDayMinutes++;
+          if (isNight) {
+            ordNightRegularMinutes++;
+          } else {
+            ordDayRegularMinutes++;
+          }
         }
       } else {
-        if (isNight) {
-          otNightMinutes++;
+        if (minuteIsHoliday) {
+          if (isNight) {
+            otNightHolidayMinutes++;
+          } else {
+            otDayHolidayMinutes++;
+          }
         } else {
-          otDayMinutes++;
+          if (isNight) {
+            otNightRegularMinutes++;
+          } else {
+            otDayRegularMinutes++;
+          }
         }
       }
       minuteCount++;
@@ -523,36 +564,16 @@ export function calculateDetailedShiftHours(
     processInterval(s2, e2);
   }
 
-  const ordDayHours = Math.round((ordDayMinutes / 60) * 100) / 100;
-  const ordNightHours = Math.round((ordNightMinutes / 60) * 100) / 100;
-  const otDayHours = Math.round((otDayMinutes / 60) * 100) / 100;
-  const otNightHours = Math.round((otNightMinutes / 60) * 100) / 100;
-  const totalHours = Math.round((minuteCount / 60) * 100) / 100;
-
-  if (isHoliday) {
-    return {
-      extraDayHours: 0,
-      extraNightHours: 0,
-      extraHolidayDayHours: otDayHours,
-      extraHolidayNightHours: otNightHours,
-      holidayDayHours: ordDayHours,
-      regularHours: 0,
-      nightSurchargeHours: 0,
-      holidayNightHours: ordNightHours,
-      totalHours,
-    };
-  }
-
   return {
-    extraDayHours: otDayHours,
-    extraNightHours: otNightHours,
-    extraHolidayDayHours: 0,
-    extraHolidayNightHours: 0,
-    holidayDayHours: 0,
-    regularHours: ordDayHours,
-    nightSurchargeHours: ordNightHours,
-    holidayNightHours: 0,
-    totalHours,
+    extraDayHours: Math.round((otDayRegularMinutes / 60) * 100) / 100,
+    extraNightHours: Math.round((otNightRegularMinutes / 60) * 100) / 100,
+    extraHolidayDayHours: Math.round((otDayHolidayMinutes / 60) * 100) / 100,
+    extraHolidayNightHours: Math.round((otNightHolidayMinutes / 60) * 100) / 100,
+    holidayDayHours: Math.round((ordDayHolidayMinutes / 60) * 100) / 100,
+    regularHours: Math.round((ordDayRegularMinutes / 60) * 100) / 100,
+    nightSurchargeHours: Math.round((ordNightRegularMinutes / 60) * 100) / 100,
+    holidayNightHours: Math.round((ordNightHolidayMinutes / 60) * 100) / 100,
+    totalHours: Math.round((minuteCount / 60) * 100) / 100,
   };
 }
 

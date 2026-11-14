@@ -188,4 +188,68 @@ describe("POST /api/work-logs - Pruebas de Integración de Endpoint", () => {
     expect(response.status).toBe(400);
     expect(json.error).toContain("ya tiene un turno registrado en este horario");
   });
+
+  it("4) Validación Zod en Backend: debe retornar HTTP 400 si el payload viola el esquema", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "admin-1", email: "admin@actionfitness.com", role: "ADMIN" },
+    });
+
+    const request = new Request("http://localhost:3000/api/work-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "", // Vacío -> Viola esquema
+        date: "2026-10-05",
+        shiftType: "TURNO_INEXISTENTE", // Inválido
+        startTime1: "05:00",
+        endTime1: "13:00",
+        authorizedBy: "",
+      }),
+    });
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toBeDefined();
+  });
+
+  it("5) Bloqueo de doble registro (Race Condition P2002): debe retornar HTTP 400 controlado", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "admin-1", email: "admin@actionfitness.com", role: "ADMIN" },
+    });
+
+    (prisma.employee.findUnique as any).mockResolvedValue({
+      id: "emp-1",
+      name: "Milton Escamilla",
+      role: "COACH",
+      baseSalary: 1750905,
+    });
+    (prisma.payrollPeriod.findUnique as any).mockResolvedValue(null);
+    (prisma.workLog.findMany as any).mockResolvedValue([]);
+
+    // Simular error P2002 de Prisma (Unique constraint violation)
+    const p2002Error: any = new Error("Unique constraint failed");
+    p2002Error.code = "P2002";
+    (prisma.workLog.create as any).mockRejectedValue(p2002Error);
+
+    const request = new Request("http://localhost:3000/api/work-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "emp-1",
+        date: "2026-10-05",
+        shiftType: "AM",
+        startTime1: "05:00",
+        endTime1: "13:00",
+        authorizedBy: "Gerencia Action Fitness",
+      }),
+    });
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toContain("Ya existe un turno registrado");
+  });
 });

@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { WorkLog } from "@/types/payroll";
 import { calculateDetailedShiftHours } from "./calculations";
+import { isNextDayHolidayOrSunday } from "./constants";
 
 export function generatePayrollPDF(
   workLogs: WorkLog[],
@@ -78,12 +79,14 @@ export function generatePayrollPDF(
       : log.endTime1;
     const actividadDesarrollada = isDescanso ? "DESCANSO" : (log.employee?.role || "N/A");
 
+    const isNextDayHoliday = isNextDayHolidayOrSunday(log.date);
     const hours = calculateDetailedShiftHours(
       log.startTime1,
       log.endTime1,
       isPartido ? log.startTime2 : null,
       isPartido ? log.endTime2 : null,
-      log.isHoliday
+      log.isHoliday,
+      isNextDayHoliday
     );
 
     const extraDayHours = log.extraDayHours ?? hours.extraDayHours;

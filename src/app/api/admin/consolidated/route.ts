@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateDetailedShiftHours } from "@/lib/calculations";
+import { isNextDayHolidayOrSunday } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -123,12 +124,14 @@ export async function GET(request: Request) {
         totalHoursWorked += l.hoursWorked;
         totalPayment += l.totalPayment;
 
+        const isNextDayHoliday = isNextDayHolidayOrSunday(l.date);
         const breakdown = calculateDetailedShiftHours(
           l.startTime1,
           l.endTime1,
           l.shiftType === "PARTIDO" ? l.startTime2 : null,
           l.shiftType === "PARTIDO" ? l.endTime2 : null,
-          Boolean(l.isHoliday)
+          Boolean(l.isHoliday),
+          isNextDayHoliday
         );
 
         const shiftOvertime =
@@ -139,12 +142,11 @@ export async function GET(request: Request) {
 
         totalOvertimeHours += shiftOvertime;
 
-        const shiftHoliday = l.isHoliday
-          ? ((breakdown.holidayDayHours || 0) +
-             (breakdown.holidayNightHours || 0) +
-             (breakdown.extraHolidayDayHours || 0) +
-             (breakdown.extraHolidayNightHours || 0))
-          : 0;
+        const shiftHoliday =
+          (breakdown.holidayDayHours || 0) +
+          (breakdown.holidayNightHours || 0) +
+          (breakdown.extraHolidayDayHours || 0) +
+          (breakdown.extraHolidayNightHours || 0);
 
         totalHolidayHours += shiftHoliday;
       }

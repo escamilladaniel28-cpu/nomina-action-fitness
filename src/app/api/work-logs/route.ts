@@ -10,9 +10,11 @@ import {
   getShiftScheduleForDate,
   ShiftTypeValue,
   isColombianHolidayOrSunday,
+  isNextDayHolidayOrSunday,
   isPartidoAllowedOnDate,
   PAYROLL_CONSTANTS,
 } from "@/lib/constants";
+import { WorkLogSchema } from "@/lib/validations";
 
 export async function GET(request: Request) {
   try {
@@ -105,6 +107,19 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
+
+    // 1. VALIDACIÓN ZOD EN EL BACKEND:
+    // Se ejecuta al inicio de la petición antes de cualquier otra validación
+    try {
+      WorkLogSchema.parse(body);
+    } catch (err: any) {
+      const errorMsg =
+        err?.errors?.[0]?.message ||
+        err?.message ||
+        "Datos de turno inválidos";
+      return NextResponse.json({ error: errorMsg }, { status: 400 });
+    }
+
     let {
       employeeId,
       locationId,
@@ -182,9 +197,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // Detección automática de festivo/domingo para Colombia
+    // Detección automática de festivo/domingo para Colombia (día actual y día siguiente para cruces de medianoche)
     const holidayCheck = isColombianHolidayOrSunday(date);
     const resolvedIsHoliday = holidayCheck.isHoliday;
+    const isNextDayHoliday = isNextDayHolidayOrSunday(date);
     const isWeekendOrHoliday = holidayCheck.isSaturday || holidayCheck.isSunday || holidayCheck.isHoliday;
     const isCoach = employee.role === "COACH" || employee.role === "COACH_PRO";
 
@@ -214,7 +230,8 @@ export async function POST(request: Request) {
       e1,
       s2,
       e2,
-      resolvedIsHoliday
+      resolvedIsHoliday,
+      isNextDayHoliday
     );
 
     // VALIDACIÓN LEGAL 1: El turno individual no puede exceder 2 horas extras
@@ -348,7 +365,16 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.code === "P2002") {
+      return NextResponse.json(
+        {
+          error:
+            "Error: Ya existe un turno registrado para este colaborador en esta fecha y horario de inicio.",
+        },
+        { status: 400 }
+      );
+    }
     console.error("Error creating work log:", error);
     return NextResponse.json(
       { error: "Error al guardar el registro de turno" },

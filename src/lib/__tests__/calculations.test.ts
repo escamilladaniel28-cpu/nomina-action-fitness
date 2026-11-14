@@ -13,6 +13,7 @@ import {
   PAYROLL_CONSTANTS,
   SMMLV_2026,
   isColombianHolidayOrSunday,
+  isNextDayHolidayOrSunday,
   isPartidoAllowedOnDate,
   getShiftScheduleForDate,
   getColombianHolidays,
@@ -296,6 +297,39 @@ describe("Motor Matemático de Nómina y Horas Extras (Colombia 2026)", () => {
       // Festivo en 2028 (2028-01-01)
       const anoNuevo2028 = isColombianHolidayOrSunday("2028-01-01");
       expect(anoNuevo2028.isHoliday).toBe(true);
+    });
+
+    it("debe liquidar correctamente el cruce de medianoche cuando el día siguiente es festivo (ej. 31 Dic 22:00 a 1 Ene 06:00)", () => {
+      // 31 Dic no es festivo, pero 1 Ene sí es festivo (Año Nuevo)
+      const isNextHoliday = isNextDayHolidayOrSunday("2026-12-31");
+      expect(isNextHoliday).toBe(true);
+
+      const detailed = calculateDetailedShiftHours("22:00", "06:00", null, null, false, true);
+      // 22:00 a 24:00 (2 horas) en día ordinario -> Nocturno Ordinario (RN)
+      expect(detailed.nightSurchargeHours).toBe(2);
+      // 00:00 a 06:00 (6 horas) en día festivo -> Nocturno Festivo (RNF)
+      expect(detailed.holidayNightHours).toBe(6);
+      expect(detailed.totalHours).toBe(8);
+      expect(detailed.extraNightHours).toBe(0);
+
+      // Verificación de pago con salario mínimo ($1.750.905 / 210 = ~8.337,64 COP/h)
+      const baseSalary = 1750905;
+      const hourlyRate = baseSalary / 210;
+      const shiftCalc = calculateShiftWithTimes(baseSalary, "22:00", "06:00", null, null, false, true);
+      
+      // 2h con recargo ordinario (1.35x) y 6h con recargo festivo (2.25x = 1.90 + 0.35)
+      const expectedPayment = Math.round((2 * hourlyRate * 1.35) + (6 * hourlyRate * 2.25));
+      expect(shiftCalc.totalPayment).toBe(expectedPayment);
+    });
+
+    it("debe liquidar correctamente el cruce de medianoche cuando el día inicial es festivo (ej. Domingo 22:00 a Lunes 06:00)", () => {
+      // Domingo es festivo, Lunes es día ordinario (false)
+      const detailed = calculateDetailedShiftHours("22:00", "06:00", null, null, true, false);
+      // 22:00 a 24:00 (2 horas) en domingo -> Nocturno Festivo (RNF)
+      expect(detailed.holidayNightHours).toBe(2);
+      // 00:00 a 06:00 (6 horas) en lunes ordinario -> Nocturno Ordinario (RN)
+      expect(detailed.nightSurchargeHours).toBe(6);
+      expect(detailed.totalHours).toBe(8);
     });
   });
 });

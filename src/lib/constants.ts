@@ -309,6 +309,26 @@ export function isColombianHolidayOrSunday(dateInput: string | Date): {
 }
 
 /**
+ * Evalúa si el día siguiente a una fecha dada es domingo o día festivo oficial en Colombia.
+ * Esencial para turnos nocturnos que cruzan la medianoche (ej. 22:00 a 06:00).
+ */
+export function isNextDayHolidayOrSunday(dateInput: string | Date): boolean {
+  let y = 2026, m = 1, d = 1;
+  if (typeof dateInput === "string") {
+    const parts = dateInput.split("T")[0].split("-").map(Number);
+    y = parts[0];
+    m = parts[1];
+    d = parts[2];
+  } else if (dateInput instanceof Date) {
+    y = dateInput.getUTCFullYear();
+    m = dateInput.getUTCMonth() + 1;
+    d = dateInput.getUTCDate();
+  }
+  const nextDate = new Date(Date.UTC(y, m - 1, d + 1, 12, 0, 0));
+  return isColombianHolidayOrSunday(nextDate).isHoliday;
+}
+
+/**
  * Valida si un turno PARTIDO es permitido en la fecha dada.
  * Regla de negocio de Action Fitness:
  * "Los turnos partidos solo se laboran de lunes a viernes"
