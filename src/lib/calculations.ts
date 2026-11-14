@@ -23,6 +23,44 @@ export interface ShiftCalculationResult {
 }
 
 /**
+ * Normaliza cualquier formato de hora (24h o 12h con AM/PM) a formato estándar militar "HH:mm".
+ * Admite formatos como: "13:00", "1:00 PM", "01:00 PM", "9:00 PM", "9:00pm", "5:00 AM", etc.
+ */
+export function normalizeTimeString(timeStr?: string | null): string {
+  if (!timeStr) return "";
+  const trimmed = timeStr.trim();
+  const upper = trimmed.toUpperCase();
+
+  // Si contiene AM o PM (ej. "1:00 PM", "9:00 PM", "1:00PM", "01:00 PM", "5:00 AM")
+  if (upper.includes("PM") || upper.includes("AM")) {
+    const isPM = upper.includes("PM");
+    const clean = upper.replace(/[A-Z\s]/g, "");
+    const parts = clean.split(":");
+    if (parts.length >= 2) {
+      let h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (!isNaN(h) && !isNaN(m)) {
+        if (isPM && h < 12) h += 12;
+        if (!isPM && h === 12) h = 0;
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      }
+    }
+  }
+
+  // Formato estándar HH:mm
+  const parts = trimmed.split(":");
+  if (parts.length >= 2) {
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    if (!isNaN(h) && !isNaN(m)) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+  }
+
+  return trimmed;
+}
+
+/**
  * Desglosa los minutos de un intervalo [startTime, endTime] en minutos diurnos y nocturnos.
  * Conforme a la legislación colombiana (Ley 2101 / CST Art. 160):
  * - Horario nocturno: 19:00 (1140 min) a 06:00 (360 min del día siguiente).
@@ -32,12 +70,15 @@ export function splitDayAndNightMinutes(
   startTime: string,
   endTime: string
 ): { dayMinutes: number; nightMinutes: number; totalMinutes: number } {
-  if (!startTime || !endTime) {
+  const s = normalizeTimeString(startTime);
+  const e = normalizeTimeString(endTime);
+
+  if (!s || !e) {
     return { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
   }
 
-  const [h1, m1] = startTime.split(":").map(Number);
-  const [h2, m2] = endTime.split(":").map(Number);
+  const [h1, m1] = s.split(":").map(Number);
+  const [h2, m2] = e.split(":").map(Number);
 
   if (isNaN(h1) || isNaN(m1) || isNaN(h2) || isNaN(m2)) {
     return { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
@@ -178,11 +219,15 @@ export function calculateShiftWithTimes(
   isHoliday: boolean = false
 ): ShiftCalculationResult {
   const hourlyRate = calculateHourlyRate(baseSalary);
+  const s1 = normalizeTimeString(startTime1);
+  const e1 = normalizeTimeString(endTime1);
+  const s2 = startTime2 ? normalizeTimeString(startTime2) : null;
+  const e2 = endTime2 ? normalizeTimeString(endTime2) : null;
 
   if (
-    !startTime1 ||
-    !endTime1 ||
-    (startTime1 === "00:00" && endTime1 === "00:00" && (!startTime2 || startTime2 === "00:00"))
+    !s1 ||
+    !e1 ||
+    (s1 === "00:00" && e1 === "00:00" && (!s2 || s2 === "00:00"))
   ) {
     return {
       hourlyRate: Math.round(hourlyRate * 100) / 100,
@@ -203,37 +248,53 @@ export function calculateShiftWithTimes(
     };
   }
 
-  const block1 = splitDayAndNightMinutes(startTime1, endTime1);
-  const block2 =
-    startTime2 && endTime2
-      ? splitDayAndNightMinutes(startTime2, endTime2)
-      : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
-
-  const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
-  const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
-  const totalMinutes = totalDayMinutes + totalNightMinutes;
-
-  const hoursWorked = Math.round((totalMinutes / 60) * 100) / 100;
-  const formattedDuration = formatMinutesToHours(totalMinutes);
-
-  // Jornada máxima ordinaria: 8 horas (480 minutos)
+  // Jornada ordinaria legal estándar: 8 horas completas (480 minutos)
   const standardMinutes = PAYROLL_CONSTANTS.STANDARD_SHIFT_HOURS * 60; // 480 min
 
   let regDayMinutes = 0;
   let regNightMinutes = 0;
   let otMinutes = 0;
+  let minuteCount = 0;
 
-  if (totalMinutes <= standardMinutes) {
-    // Todo el turno está dentro de la jornada ordinaria (≤ 8h)
-    regDayMinutes = totalDayMinutes;
-    regNightMinutes = totalNightMinutes;
-    otMinutes = 0;
-  } else {
-    // Hay horas extras (> 8h). Las primeras 480 min son ordinarias.
-    regDayMinutes = Math.min(totalDayMinutes, standardMinutes);
-    regNightMinutes = Math.min(totalNightMinutes, standardMinutes - regDayMinutes);
-    otMinutes = Math.max(0, totalMinutes - standardMinutes);
+  const processInterval = (startStr: string, endStr: string) => {
+    const [h1, m1] = startStr.split(":").map(Number);
+    const [h2, m2] = endStr.split(":").map(Number);
+    if (isNaN(h1) || isNaN(m1) || isNaN(h2) || isNaN(m2)) return;
+
+    let startMin = h1 * 60 + m1;
+    let endMin = h2 * 60 + m2;
+    if (endMin < startMin) endMin += 24 * 60; // cruce de medianoche
+
+    const nightStart = PAYROLL_CONSTANTS.NIGHT_SHIFT_START_MINUTES; // 1140 (19:00)
+    const nightEnd = PAYROLL_CONSTANTS.NIGHT_SHIFT_END_MINUTES;     // 360 (06:00)
+
+    for (let i = startMin; i < endMin; i++) {
+      const minOfDay = i % (24 * 60);
+      const isNight = minOfDay >= nightStart || minOfDay < nightEnd;
+
+      // REGLA LEGAL ESTRICTA: Las primeras 8 horas completas (≤ 480 min) son ordinarias.
+      // Cero horas extras dentro de los 480 minutos. Solo a partir del minuto 481 se generan extras.
+      if (minuteCount < standardMinutes) {
+        if (isNight) {
+          regNightMinutes++;
+        } else {
+          regDayMinutes++;
+        }
+      } else {
+        otMinutes++;
+      }
+      minuteCount++;
+    }
+  };
+
+  processInterval(s1, e1);
+  if (s2 && e2 && s2 !== "00:00" && e2 !== "00:00") {
+    processInterval(s2, e2);
   }
+
+  const totalMinutes = minuteCount;
+  const hoursWorked = Math.round((totalMinutes / 60) * 100) / 100;
+  const formattedDuration = formatMinutesToHours(totalMinutes);
 
   const regularDayHours = Math.round((regDayMinutes / 60) * 100) / 100;
   const regularNightHours = Math.round((regNightMinutes / 60) * 100) / 100;
@@ -390,10 +451,15 @@ export function calculateDetailedShiftHours(
   endTime2?: string | null,
   isHoliday: boolean = false
 ): DetailedShiftHours {
+  const s1 = normalizeTimeString(startTime1);
+  const e1 = normalizeTimeString(endTime1);
+  const s2 = startTime2 ? normalizeTimeString(startTime2) : null;
+  const e2 = endTime2 ? normalizeTimeString(endTime2) : null;
+
   if (
-    !startTime1 ||
-    !endTime1 ||
-    (startTime1 === "00:00" && endTime1 === "00:00" && (!startTime2 || startTime2 === "00:00"))
+    !s1 ||
+    !e1 ||
+    (s1 === "00:00" && e1 === "00:00" && (!s2 || s2 === "00:00"))
   ) {
     return {
       extraDayHours: 0,
@@ -408,38 +474,60 @@ export function calculateDetailedShiftHours(
     };
   }
 
-  const block1 = splitDayAndNightMinutes(startTime1, endTime1);
-  const block2 =
-    startTime2 && endTime2
-      ? splitDayAndNightMinutes(startTime2, endTime2)
-      : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
-
-  const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
-  const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
-  const totalMinutes = totalDayMinutes + totalNightMinutes;
-
+  // Jornada máxima ordinaria: 8 horas (480 minutos)
   const standardMinutes = PAYROLL_CONSTANTS.STANDARD_SHIFT_HOURS * 60; // 480 min
 
   let ordDayMinutes = 0;
   let ordNightMinutes = 0;
   let otDayMinutes = 0;
   let otNightMinutes = 0;
+  let minuteCount = 0;
 
-  if (totalMinutes <= standardMinutes) {
-    ordDayMinutes = totalDayMinutes;
-    ordNightMinutes = totalNightMinutes;
-  } else {
-    ordDayMinutes = Math.min(totalDayMinutes, standardMinutes);
-    ordNightMinutes = Math.min(totalNightMinutes, standardMinutes - ordDayMinutes);
-    otDayMinutes = Math.max(0, totalDayMinutes - ordDayMinutes);
-    otNightMinutes = Math.max(0, totalNightMinutes - ordNightMinutes);
+  const processInterval = (startStr: string, endStr: string) => {
+    const [h1, m1] = startStr.split(":").map(Number);
+    const [h2, m2] = endStr.split(":").map(Number);
+    if (isNaN(h1) || isNaN(m1) || isNaN(h2) || isNaN(m2)) return;
+
+    let startMin = h1 * 60 + m1;
+    let endMin = h2 * 60 + m2;
+    if (endMin < startMin) endMin += 24 * 60; // cruce de medianoche
+
+    const nightStart = PAYROLL_CONSTANTS.NIGHT_SHIFT_START_MINUTES; // 1140 (19:00)
+    const nightEnd = PAYROLL_CONSTANTS.NIGHT_SHIFT_END_MINUTES;     // 360 (06:00)
+
+    for (let i = startMin; i < endMin; i++) {
+      const minOfDay = i % (24 * 60);
+      const isNight = minOfDay >= nightStart || minOfDay < nightEnd;
+
+      // REGLA LEGAL ESTRICTA: Las primeras 8 horas completas (≤ 480 min) son ordinarias.
+      // Cero horas extras dentro de los 480 minutos. Solo a partir del minuto 481 se generan extras.
+      if (minuteCount < standardMinutes) {
+        if (isNight) {
+          ordNightMinutes++;
+        } else {
+          ordDayMinutes++;
+        }
+      } else {
+        if (isNight) {
+          otNightMinutes++;
+        } else {
+          otDayMinutes++;
+        }
+      }
+      minuteCount++;
+    }
+  };
+
+  processInterval(s1, e1);
+  if (s2 && e2 && s2 !== "00:00" && e2 !== "00:00") {
+    processInterval(s2, e2);
   }
 
   const ordDayHours = Math.round((ordDayMinutes / 60) * 100) / 100;
   const ordNightHours = Math.round((ordNightMinutes / 60) * 100) / 100;
   const otDayHours = Math.round((otDayMinutes / 60) * 100) / 100;
   const otNightHours = Math.round((otNightMinutes / 60) * 100) / 100;
-  const totalHours = Math.round((totalMinutes / 60) * 100) / 100;
+  const totalHours = Math.round((minuteCount / 60) * 100) / 100;
 
   if (isHoliday) {
     return {

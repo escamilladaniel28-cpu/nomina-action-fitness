@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { Employee, WorkLog } from "@/types/payroll";
-import { calculateTransportAllowance, calculateShiftWithTimes, splitDayAndNightMinutes } from "./calculations";
+import { calculateTransportAllowance, calculateShiftWithTimes, calculateDetailedShiftHours, splitDayAndNightMinutes } from "./calculations";
 
 export interface PeriodInfo {
   year: number;
@@ -326,32 +326,17 @@ export function generateCompanyPayrollMultiSheetExcel(
           log.isHoliday
         );
 
-        const block1 = splitDayAndNightMinutes(log.startTime1, log.endTime1);
-        const block2 =
-          isPartido && log.startTime2 && log.endTime2
-            ? splitDayAndNightMinutes(log.startTime2, log.endTime2)
-            : { dayMinutes: 0, nightMinutes: 0, totalMinutes: 0 };
+        const detailed = calculateDetailedShiftHours(
+          log.startTime1,
+          log.endTime1,
+          isPartido ? log.startTime2 : null,
+          isPartido ? log.endTime2 : null,
+          log.isHoliday
+        );
 
-        const totalDayMinutes = block1.dayMinutes + block2.dayMinutes;
-        const totalNightMinutes = block1.nightMinutes + block2.nightMinutes;
-        const standardMinutes = 480;
-
-        let regDayMinutes = 0;
-        let regNightMinutes = 0;
-        if (calc.totalMinutes <= standardMinutes) {
-          regDayMinutes = totalDayMinutes;
-          regNightMinutes = totalNightMinutes;
-        } else {
-          regDayMinutes = Math.min(totalDayMinutes, standardMinutes);
-          regNightMinutes = Math.min(totalNightMinutes, standardMinutes - regDayMinutes);
-        }
-
-        const otDayMinutes = Math.max(0, totalDayMinutes - regDayMinutes);
-        const otNightMinutes = Math.max(0, totalNightMinutes - regNightMinutes);
-
-        const hed = Math.round((otDayMinutes / 60) * 100) / 100;
-        const hen = Math.round((otNightMinutes / 60) * 100) / 100;
-        const rn = calc.regularNightHours;
+        const hed = log.isHoliday ? detailed.extraHolidayDayHours : detailed.extraDayHours;
+        const hen = log.isHoliday ? detailed.extraHolidayNightHours : detailed.extraNightHours;
+        const rn = log.isHoliday ? detailed.holidayNightHours : detailed.nightSurchargeHours;
 
         empTotalHoras += log.hoursWorked;
         empTotalHED += hed;

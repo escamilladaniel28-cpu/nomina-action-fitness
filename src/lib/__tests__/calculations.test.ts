@@ -202,11 +202,66 @@ describe("Motor Matemático de Nómina y Horas Extras (Colombia 2026)", () => {
       expect(split.totalMinutes).toBe(480);
     });
 
-    it("debe clasificar correctamente el turno PM (13:00 a 21:00): 6h diurnas + 2h nocturnas", () => {
+    it("debe clasificar correctamente el turno PM (13:00 a 21:00): 6h diurnas + 2h nocturnas sin horas extras", () => {
       const split = splitDayAndNightMinutes("13:00", "21:00");
-      expect(split.dayMinutes).toBe(360);  // 13:00 a 19:00
-      expect(split.nightMinutes).toBe(120); // 19:00 a 21:00
+      expect(split.dayMinutes).toBe(360);  // 13:00 a 19:00 (6 horas)
+      expect(split.nightMinutes).toBe(120); // 19:00 a 21:00 (2 horas)
       expect(split.totalMinutes).toBe(480);
+
+      const detailed = calculateDetailedShiftHours("13:00", "21:00", null, null, false);
+      const withTimes = calculateShiftWithTimes(1750905, "13:00", "21:00", null, null, false);
+
+      console.log(
+        `[VERIFICACIÓN EN CONSOLA - Turno 13:00 a 21:00]: HOD: ${detailed.regularHours}h | RN: ${detailed.nightSurchargeHours}h | HED: ${detailed.extraDayHours}h | HEN: ${detailed.extraNightHours}h | Overtime: ${withTimes.overtimeHours}h`
+      );
+
+      expect(detailed.totalHours).toBe(8);
+      expect(detailed.regularHours).toBe(6); // 6 Horas Diurnas Ordinarias (HOD)
+      expect(detailed.nightSurchargeHours).toBe(2); // 2 Horas Nocturnas Ordinarias con Recargo (RN)
+      expect(detailed.extraDayHours).toBe(0); // 0 Horas Extras Diurnas (0 HED)
+      expect(detailed.extraNightHours).toBe(0); // 0 Horas Extras Nocturnas (0 HEN)
+
+      expect(withTimes.hoursWorked).toBe(8);
+      expect(withTimes.regularDayHours).toBe(6);
+      expect(withTimes.regularNightHours).toBe(2);
+      expect(withTimes.overtimeHours).toBe(0);
+    });
+
+    it("debe normalizar cadenas en formato 12 horas (ej. '1:00 PM' a '9:00 PM')", () => {
+      const detailed = calculateDetailedShiftHours("1:00 PM", "9:00 PM", null, null, false);
+      expect(detailed.totalHours).toBe(8);
+      expect(detailed.regularHours).toBe(6); // 6 HOD
+      expect(detailed.nightSurchargeHours).toBe(2); // 2 RN
+      expect(detailed.extraDayHours).toBe(0); // 0 HED
+      expect(detailed.extraNightHours).toBe(0); // 0 HEN
+    });
+
+    it("Límite estricto de 8 horas: 480 min NO genera extras, solo a partir del minuto 481", () => {
+      // 480 minutos exactos (8h 0m): Cero extras
+      const exact8h = calculateDetailedShiftHours("13:00", "21:00", null, null, false);
+      expect(exact8h.extraDayHours).toBe(0);
+      expect(exact8h.extraNightHours).toBe(0);
+
+      // 481 minutos (8h 1m: 13:00 a 21:01): 1 minuto de extra nocturna
+      const overtime8h1m = calculateDetailedShiftHours("13:00", "21:01", null, null, false);
+      expect(overtime8h1m.regularHours).toBe(6); // 6 HOD
+      expect(overtime8h1m.nightSurchargeHours).toBe(2); // 2 RN
+      expect(overtime8h1m.extraNightHours).toBe(0.02); // 1 min extra nocturna = 0.02h
+      expect(overtime8h1m.extraDayHours).toBe(0);
+
+      // 540 minutos (9 horas: 13:00 a 22:00): 6 HOD, 2 RN, 0 HED, 1 HEN
+      const overtime9h = calculateDetailedShiftHours("13:00", "22:00", null, null, false);
+      expect(overtime9h.regularHours).toBe(6);
+      expect(overtime9h.nightSurchargeHours).toBe(2);
+      expect(overtime9h.extraDayHours).toBe(0);
+      expect(overtime9h.extraNightHours).toBe(1);
+
+      // Turno mañana con extra: 05:00 a 14:00 (9 horas): 7 HOD, 1 RN, 1 HED, 0 HEN
+      const morning9h = calculateDetailedShiftHours("05:00", "14:00", null, null, false);
+      expect(morning9h.regularHours).toBe(7); // 06:00 a 13:00
+      expect(morning9h.nightSurchargeHours).toBe(1); // 05:00 a 06:00
+      expect(morning9h.extraDayHours).toBe(1); // 13:00 a 14:00 (HED)
+      expect(morning9h.extraNightHours).toBe(0);
     });
   });
 

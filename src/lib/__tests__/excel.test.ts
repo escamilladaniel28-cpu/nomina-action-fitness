@@ -111,7 +111,8 @@ describe("generatePayrollExcelBuffer", () => {
     expect(sheet["G6"]?.v).toBe("Asesor");
 
     // 5. Celdas con valor numérico > 0 muestran número; celdas en 0 quedan vacías
-    expect(sheet["I5"]?.v).toBe(0.67); // HEN > 0 -> número 0.67
+    expect(sheet["H5"]?.v).toBe(1);    // HED = 1.00h (hora extra de 13:20 a 14:20 en el día)
+    expect(sheet["I5"]?.v).toBe("");   // HEN = 0 -> celda vacía
     expect(sheet["J5"]?.v).toBe("");   // HEDF = 0 -> celda vacía
     expect(sheet["K5"]?.v).toBe("");   // HENF = 0 -> celda vacía
     expect(sheet["L5"]?.v).toBe("");   // FESTIVO = 0 -> celda vacía
@@ -119,12 +120,15 @@ describe("generatePayrollExcelBuffer", () => {
 
     // 6. Fila final de Totales: suma exacta en JavaScript de las filas exportadas (sin fórmulas)
     expect(sheet["A7"]?.v).toBe("TOTALES");
-    // Columna I (HEN): Fila 5 tiene 0.67, Fila 6 tiene "" -> Total exacto 0.67 numérico, sin fórmula
-    expect(sheet["I7"]?.v).toBe(0.67);
-    expect(sheet["I7"]?.t).toBe("n");
+    // Columna H (HED): Fila 5 tiene 1, Fila 6 tiene "" -> Total exacto 1 numérico
+    expect(sheet["H7"]?.v).toBe(1);
+    expect(sheet["H7"]?.t).toBe("n");
+    expect(sheet["H7"]?.f).toBeUndefined();
+    // Columna I (HEN): No hay extras nocturnas -> Total queda vacío
+    expect(sheet["I7"]?.v).toBe("");
     expect(sheet["I7"]?.f).toBeUndefined();
-    // Columna N (NOCTURNO ORDINARIO): Fila 5 tiene 0.67, Fila 6 tiene 1.33 -> Total exacto 2.00 numérico, sin fórmula
-    expect(sheet["N7"]?.v).toBe(2);
+    // Columna N (NOCTURNO ORDINARIO): Fila 5 tiene 0.67, Fila 6 tiene 2.00 -> Total exacto 2.67 numérico
+    expect(sheet["N7"]?.v).toBe(2.67);
     expect(sheet["N7"]?.t).toBe("n");
     expect(sheet["N7"]?.f).toBeUndefined();
     // Columna O (NOCTURNO FESTIVO): No tiene datos arriba -> Total queda vacío y sin fórmula
