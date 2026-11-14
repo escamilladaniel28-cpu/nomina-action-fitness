@@ -300,7 +300,7 @@ export async function PATCH(
   } catch (error: any) {
     console.error("Error al actualizar empleado:", error);
     return NextResponse.json(
-      { error: error?.message || "Error al actualizar los datos del empleado" },
+      { error: "Ocurrió un error al procesar la solicitud" },
       { status: 500 }
     );
   }

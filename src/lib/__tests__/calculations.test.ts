@@ -15,6 +15,7 @@ import {
   isColombianHolidayOrSunday,
   isPartidoAllowedOnDate,
   getShiftScheduleForDate,
+  getColombianHolidays,
 } from "../constants";
 
 interface PayslipInput {
@@ -280,6 +281,25 @@ describe("Motor Matemático de Nómina y Horas Extras (Colombia 2026)", () => {
       expect(schedule.startTime1).toBe("07:00");
       expect(schedule.endTime1).toBe("13:00");
       expect(schedule.totalHours).toBe(6.0);
+    });
+
+    it("debe calcular festivos dinámicamente para 2027 y 2028 sin límite de año", () => {
+      const holidays2027 = getColombianHolidays(2027);
+      expect(holidays2027.length).toBeGreaterThanOrEqual(17);
+
+      // Año Nuevo 2027
+      const anoNuevo2027 = isColombianHolidayOrSunday("2027-01-01");
+      expect(anoNuevo2027.isHoliday).toBe(true);
+      expect(anoNuevo2027.holidayName).toContain("Año Nuevo");
+
+      // Viernes Santo 2027 (Pascua 2027 es 28 de marzo -> Viernes Santo es 26 de marzo)
+      const viernesSanto2027 = isColombianHolidayOrSunday("2027-03-26");
+      expect(viernesSanto2027.isHoliday).toBe(true);
+      expect(viernesSanto2027.holidayName).toContain("Viernes Santo");
+
+      // Festivo en 2028 (2028-01-01)
+      const anoNuevo2028 = isColombianHolidayOrSunday("2028-01-01");
+      expect(anoNuevo2028.isHoliday).toBe(true);
     });
   });
 });

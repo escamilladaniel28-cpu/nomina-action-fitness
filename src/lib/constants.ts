@@ -128,48 +128,99 @@ export interface ColombianHoliday {
 }
 
 /**
- * Festivos oficiales de Colombia para 2025 y 2026
- * Conforme a la Ley 51 de 1983 (Ley Emiliani)
+ * Calcula la fecha del Domingo de Pascua (Resurrección) para cualquier año del calendario gregoriano.
+ * Algoritmo de Butcher / Meeus.
+ */
+export function getEasterSunday(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31); // 3: Marzo, 4: Abril
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+}
+
+function formatDateUTC(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getNextMonday(date: Date): Date {
+  const d = new Date(date.getTime());
+  const day = d.getUTCDay(); // 0: Domingo, 1: Lunes, ...
+  if (day === 1) return d; // Si ya cae lunes, se mantiene
+  const daysToAdd = day === 0 ? 1 : 8 - day;
+  d.setUTCDate(d.getUTCDate() + daysToAdd);
+  return d;
+}
+
+function addDays(date: Date, days: number): Date {
+  const d = new Date(date.getTime());
+  d.setUTCDate(d.getUTCDate() + days);
+  return d;
+}
+
+/**
+ * Genera la lista oficial y dinámica de festivos de Colombia para cualquier año (Ley 51 de 1983 - Ley Emiliani).
+ * Funciona de manera perpetua para 2026, 2027, 2028, 2029, 2030...
+ */
+export function getColombianHolidays(year: number): ColombianHoliday[] {
+  const holidays: ColombianHoliday[] = [];
+
+  const addHoliday = (date: Date, name: string) => {
+    holidays.push({ date: formatDateUTC(date), name });
+  };
+
+  const addEmilianiHoliday = (month: number, day: number, name: string) => {
+    const rawDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+    addHoliday(getNextMonday(rawDate), name);
+  };
+
+  // 1. Festivos Fijos (invariables)
+  addHoliday(new Date(Date.UTC(year, 0, 1, 12, 0, 0)), "Año Nuevo");
+  addHoliday(new Date(Date.UTC(year, 4, 1, 12, 0, 0)), "Día del Trabajo");
+  addHoliday(new Date(Date.UTC(year, 6, 20, 12, 0, 0)), "Día de la Independencia de Colombia");
+  addHoliday(new Date(Date.UTC(year, 7, 7, 12, 0, 0)), "Batalla de Boyacá");
+  addHoliday(new Date(Date.UTC(year, 11, 8, 12, 0, 0)), "Inmaculada Concepción");
+  addHoliday(new Date(Date.UTC(year, 11, 25, 12, 0, 0)), "Navidad");
+
+  // 2. Festivos Ley Emiliani (se trasladan al lunes siguiente)
+  addEmilianiHoliday(1, 6, "Reyes Magos");
+  addEmilianiHoliday(3, 19, "Día de San José");
+  addEmilianiHoliday(6, 29, "San Pedro y San Pablo");
+  addEmilianiHoliday(8, 15, "La Asunción de la Virgen");
+  addEmilianiHoliday(10, 12, "Día de la Raza");
+  addEmilianiHoliday(11, 1, "Día de Todos los Santos");
+  addEmilianiHoliday(11, 11, "Independencia de Cartagena");
+
+  // 3. Festivos con fecha móvil referenciada a la Pascua
+  const easter = getEasterSunday(year);
+  addHoliday(addDays(easter, -3), "Jueves Santo");
+  addHoliday(addDays(easter, -2), "Viernes Santo");
+  addHoliday(addDays(easter, 43), "Día de la Ascensión");
+  addHoliday(addDays(easter, 64), "Corpus Christi");
+  addHoliday(addDays(easter, 71), "Sagrado Corazón de Jesús");
+
+  return holidays.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Compatibilidad hacia atrás: Festivos para 2025 y 2026 generados dinámicamente
  */
 export const COLOMBIAN_HOLIDAYS_2025_2026: ColombianHoliday[] = [
-  // --- AÑO 2025 ---
-  { date: "2025-01-01", name: "Año Nuevo" },
-  { date: "2025-01-06", name: "Reyes Magos" },
-  { date: "2025-03-24", name: "Día de San José" },
-  { date: "2025-04-17", name: "Jueves Santo" },
-  { date: "2025-04-18", name: "Viernes Santo" },
-  { date: "2025-05-01", name: "Día del Trabajo" },
-  { date: "2025-06-02", name: "Día de la Ascensión" },
-  { date: "2025-06-23", name: "Corpus Christi" },
-  { date: "2025-06-30", name: "Sagrado Corazón de Jesús / San Pedro y San Pablo" },
-  { date: "2025-07-20", name: "Día de la Independencia de Colombia" },
-  { date: "2025-08-07", name: "Batalla de Boyacá" },
-  { date: "2025-08-18", name: "La Asunción de la Virgen" },
-  { date: "2025-10-13", name: "Día de la Raza" },
-  { date: "2025-11-03", name: "Día de Todos los Santos" },
-  { date: "2025-11-17", name: "Independencia de Cartagena" },
-  { date: "2025-12-08", name: "Inmaculada Concepción" },
-  { date: "2025-12-25", name: "Navidad" },
-
-  // --- AÑO 2026 ---
-  { date: "2026-01-01", name: "Año Nuevo" },
-  { date: "2026-01-12", name: "Reyes Magos" },
-  { date: "2026-03-23", name: "Día de San José" },
-  { date: "2026-04-02", name: "Jueves Santo" },
-  { date: "2026-04-03", name: "Viernes Santo" },
-  { date: "2026-05-01", name: "Día del Trabajo" },
-  { date: "2026-05-18", name: "Día de la Ascensión" },
-  { date: "2026-06-08", name: "Corpus Christi" },
-  { date: "2026-06-15", name: "Sagrado Corazón de Jesús" },
-  { date: "2026-06-29", name: "San Pedro y San Pablo" },
-  { date: "2026-07-20", name: "Día de la Independencia de Colombia" },
-  { date: "2026-08-07", name: "Batalla de Boyacá" },
-  { date: "2026-08-17", name: "La Asunción de la Virgen" },
-  { date: "2026-10-12", name: "Día de la Raza" },
-  { date: "2026-11-02", name: "Día de Todos los Santos" },
-  { date: "2026-11-16", name: "Independencia de Cartagena" },
-  { date: "2026-12-08", name: "Inmaculada Concepción" },
-  { date: "2026-12-25", name: "Navidad" },
+  ...getColombianHolidays(2025),
+  ...getColombianHolidays(2026),
 ];
 
 /**
@@ -187,18 +238,21 @@ export function isColombianHolidayOrSunday(dateInput: string | Date): {
 } {
   let dateStr = "";
   let dayOfWeek = -1;
+  let year = 2026;
 
   if (typeof dateInput === "string") {
     // Si viene en formato ISO o YYYY-MM-DD
     dateStr = dateInput.split("T")[0];
     const [y, m, d] = dateStr.split("-").map(Number);
     if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      year = y;
       // Usamos Date.UTC con mediodía para evitar desfases de zona horaria
       const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
       dayOfWeek = dt.getUTCDay(); // 0 es Domingo, 6 es Sábado
     }
   } else if (dateInput instanceof Date) {
-    const y = dateInput.getUTCFullYear();
+    year = dateInput.getUTCFullYear();
+    const y = year;
     const m = String(dateInput.getUTCMonth() + 1).padStart(2, "0");
     const d = String(dateInput.getUTCDate()).padStart(2, "0");
     dateStr = `${y}-${m}-${d}`;
@@ -207,7 +261,10 @@ export function isColombianHolidayOrSunday(dateInput: string | Date): {
 
   const isSunday = dayOfWeek === 0;
   const isSaturday = dayOfWeek === 6;
-  const holidayFound = COLOMBIAN_HOLIDAYS_2025_2026.find((h) => h.date === dateStr);
+
+  // Búsqueda dinámica en festivos del año correspondiente
+  const holidaysOfYear = getColombianHolidays(year);
+  const holidayFound = holidaysOfYear.find((h) => h.date === dateStr);
 
   // Si coincide con un festivo oficial de Colombia (incluso si cae en domingo o sábado)
   if (holidayFound) {

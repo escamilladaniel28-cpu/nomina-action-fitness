@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { calculateDetailedShiftHours } from "@/lib/calculations";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -113,12 +114,40 @@ export async function GET(request: Request) {
     const consolidated = employees.map((emp) => {
       const logs = emp.workLogs;
 
-      const totalHoursWorked = logs.reduce((acc, l) => acc + l.hoursWorked, 0);
-      const totalOvertimeHours = logs.reduce((acc, l) => acc + Math.max(0, l.hoursWorked - 8), 0);
-      const totalHolidayHours = logs
-        .filter((l) => l.isHoliday)
-        .reduce((acc, l) => acc + l.hoursWorked, 0);
-      const totalPayment = logs.reduce((acc, l) => acc + l.totalPayment, 0);
+      let totalHoursWorked = 0;
+      let totalOvertimeHours = 0;
+      let totalHolidayHours = 0;
+      let totalPayment = 0;
+
+      for (const l of logs) {
+        totalHoursWorked += l.hoursWorked;
+        totalPayment += l.totalPayment;
+
+        const breakdown = calculateDetailedShiftHours(
+          l.startTime1,
+          l.endTime1,
+          l.shiftType === "PARTIDO" ? l.startTime2 : null,
+          l.shiftType === "PARTIDO" ? l.endTime2 : null,
+          Boolean(l.isHoliday)
+        );
+
+        const shiftOvertime =
+          (breakdown.extraDayHours || 0) +
+          (breakdown.extraNightHours || 0) +
+          (breakdown.extraHolidayDayHours || 0) +
+          (breakdown.extraHolidayNightHours || 0);
+
+        totalOvertimeHours += shiftOvertime;
+
+        const shiftHoliday = l.isHoliday
+          ? ((breakdown.holidayDayHours || 0) +
+             (breakdown.holidayNightHours || 0) +
+             (breakdown.extraHolidayDayHours || 0) +
+             (breakdown.extraHolidayNightHours || 0))
+          : 0;
+
+        totalHolidayHours += shiftHoliday;
+      }
 
       return {
         employee: {

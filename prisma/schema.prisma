@@ -99,6 +99,9 @@ model WorkLog {
   totalPayment Float     // Total liquidado en COP
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+
+  @@index([employeeId, date])
+  @@index([date, locationId])
 }
 
 model PayrollPeriod {

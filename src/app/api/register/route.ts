@@ -139,9 +139,8 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error("Error en registro de usuario:", error);
-    const errorMessage = error?.message || String(error) || "Error interno al procesar el registro";
     return NextResponse.json(
-      { error: errorMessage },
+      { error: "Ocurrió un error al procesar la solicitud" },
       { status: 500 }
     );
   }
