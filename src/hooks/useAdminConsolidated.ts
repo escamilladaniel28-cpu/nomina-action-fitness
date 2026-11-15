@@ -292,8 +292,22 @@ export function useAdminConsolidated() {
 
   const displayData = filteredData || [];
 
-  const totalNominaMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalPayment || 0), 0);
-  const totalHorasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalHoursWorked || 0), 0);
+  const totalNominaMes = displayData.reduce(
+    (acc, item) =>
+      acc +
+      (item?.workLogs?.length
+        ? item.workLogs.reduce((wAcc: number, log: any) => wAcc + (log.totalPayment || 0), 0)
+        : item?.metrics?.totalPayment || 0),
+    0
+  );
+  const totalHorasMes = displayData.reduce(
+    (acc, item) =>
+      acc +
+      (item?.workLogs?.length
+        ? item.workLogs.reduce((wAcc: number, log: any) => wAcc + (log.hoursWorked || 0), 0)
+        : item?.metrics?.totalHoursWorked || 0),
+    0
+  );
   const totalHorasExtrasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalOvertimeHours || 0), 0);
   const totalHorasFestivasMes = displayData.reduce((acc, item) => acc + (item?.metrics?.totalHolidayHours || 0), 0);
 

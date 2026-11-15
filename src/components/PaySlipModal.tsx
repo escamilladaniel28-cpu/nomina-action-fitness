@@ -30,7 +30,6 @@ import {
   LIMITE_AUXILIO_TRANSPORTE,
   AUXILIO_TRANSPORTE_MENSUAL,
   AUXILIO_TRANSPORTE_QUINCENAL,
-  isColombianHolidayOrSunday,
 } from "@/lib/constants";
 
 function parseMoneyInput(val: string | number): number {
@@ -121,11 +120,9 @@ export default function PaySlipModal({
     });
   }, [workLogs, periodType]);
 
-  // Helper para identificar si un turno cae en domingo o festivo oficial
+  // Helper para identificar si un turno fue liquidado como dominical o festivo oficial
   const isDominicalOrHoliday = (log: (typeof workLogs)[0]) => {
-    if (log.isHoliday) return true;
-    const check = isColombianHolidayOrSunday(log.date);
-    return check.isHoliday || check.isSunday;
+    return Boolean(log.isHoliday);
   };
 
   // 1. CÁLCULO AUTOMÁTICO DE DOMINICALES Y FESTIVOS (Tarifa legal 1.90x)

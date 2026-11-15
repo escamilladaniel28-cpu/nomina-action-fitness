@@ -121,6 +121,10 @@ export default function EmployeeConsolidatedTable({
           <div className="block md:hidden divide-y divide-slate-100">
             {displayData.map((item) => {
               const isExpanded = expandedEmployeeId === item.employee.id;
+              const itemLogs = item.workLogs || [];
+              const totalPaymentCalculated = Math.round(itemLogs.reduce((acc, log) => acc + (log.totalPayment || 0), 0));
+              const totalHoursCalculated = Math.round(itemLogs.reduce((acc, log) => acc + (log.hoursWorked || 0), 0) * 100) / 100;
+
               return (
                 <div key={item.employee.id} className="p-3.5 space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -144,7 +148,7 @@ export default function EmployeeConsolidatedTable({
                     <div className="text-right shrink-0">
                       <span className="text-[10px] text-slate-400 font-bold uppercase block">Total Liquidado</span>
                       <span className="text-base font-black text-emerald-600 font-mono">
-                        ${item.metrics.totalPayment.toLocaleString("es-CO")}
+                        ${totalPaymentCalculated.toLocaleString("es-CO")}
                       </span>
                       <span className="text-[10px] text-slate-400 ml-0.5">COP</span>
                     </div>
@@ -154,11 +158,11 @@ export default function EmployeeConsolidatedTable({
                   <div className="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 text-center text-xs">
                     <div>
                       <span className="text-[10px] text-slate-400 block font-semibold">Turnos</span>
-                      <span className="font-bold text-slate-800">{item.metrics.shiftsCount}</span>
+                      <span className="font-bold text-slate-800">{itemLogs.length}</span>
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 block font-semibold">Horas</span>
-                      <span className="font-bold text-slate-800">{item.metrics.totalHoursWorked} hrs</span>
+                      <span className="font-bold text-slate-800">{totalHoursCalculated} hrs</span>
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 block font-semibold">Básico Mes</span>
@@ -209,8 +213,8 @@ export default function EmployeeConsolidatedTable({
                   {isExpanded && (
                     <div className="mt-3 pt-3 border-t border-slate-200 space-y-2">
                       <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
-                        <span>TURNOS REGISTRADOS ({item.workLogs.length})</span>
-                        <span className="text-emerald-700 font-mono">${item.metrics.totalPayment.toLocaleString("es-CO")} COP</span>
+                        <span>TURNOS REGISTRADOS ({itemLogs.length})</span>
+                        <span className="text-emerald-700 font-mono">${totalPaymentCalculated.toLocaleString("es-CO")} COP</span>
                       </div>
                       {item.workLogs.length === 0 ? (
                         <p className="text-xs text-slate-400 italic">No hay turnos registrados en este período.</p>
@@ -281,6 +285,10 @@ export default function EmployeeConsolidatedTable({
               <tbody className="divide-y divide-slate-100 font-medium">
                 {displayData.map((item) => {
                   const isExpanded = expandedEmployeeId === item.employee.id;
+                  const itemLogs = item.workLogs || [];
+                  const totalPaymentCalculated = Math.round(itemLogs.reduce((acc, log) => acc + (log.totalPayment || 0), 0));
+                  const totalHoursCalculated = Math.round(itemLogs.reduce((acc, log) => acc + (log.hoursWorked || 0), 0) * 100) / 100;
+
                   return (
                     <React.Fragment key={item.employee.id}>
                       <tr
@@ -301,7 +309,7 @@ export default function EmployeeConsolidatedTable({
                             )}
                           </div>
                           <div className="sm:hidden text-[10px] text-slate-400 font-mono mt-0.5">
-                            CC: {item.employee.documentNumber || "N/A"} • {item.metrics.shiftsCount} turnos
+                            CC: {item.employee.documentNumber || "N/A"} • {itemLogs.length} turnos
                           </div>
                         </td>
                         <td className="py-3.5 px-3 whitespace-nowrap font-mono text-slate-600 hidden sm:table-cell">
@@ -321,11 +329,11 @@ export default function EmployeeConsolidatedTable({
                         </td>
                         <td className="py-3.5 px-3 text-center whitespace-nowrap hidden sm:table-cell">
                           <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
-                            {item.metrics.shiftsCount} turnos
+                            {itemLogs.length} turnos
                           </span>
                         </td>
                         <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-slate-900 hidden md:table-cell">
-                          {item.metrics.totalHoursWorked} hrs
+                          {totalHoursCalculated} hrs
                         </td>
                         <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold hidden lg:table-cell">
                           {item.metrics.totalOvertimeHours > 0 ? (
@@ -347,7 +355,7 @@ export default function EmployeeConsolidatedTable({
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono">
                           <span className="font-black text-slate-900 text-sm">
-                            ${item.metrics.totalPayment.toLocaleString("es-CO")}
+                            ${totalPaymentCalculated.toLocaleString("es-CO")}
                           </span>
                           <span className="text-[10px] text-slate-400 ml-1">COP</span>
                         </td>
@@ -531,11 +539,11 @@ export default function EmployeeConsolidatedTable({
                                           Subtotal Colaborador:
                                         </td>
                                         <td className="py-2.5 px-3 text-right font-black">
-                                          {item.metrics.totalHoursWorked} hrs
+                                          {totalHoursCalculated} hrs
                                         </td>
                                         <td></td>
                                         <td className="py-2.5 px-3 text-right text-emerald-700 font-black font-mono">
-                                          ${item.metrics.totalPayment.toLocaleString("es-CO")} COP
+                                          ${totalPaymentCalculated.toLocaleString("es-CO")} COP
                                         </td>
                                         <td colSpan={2}></td>
                                       </tr>
