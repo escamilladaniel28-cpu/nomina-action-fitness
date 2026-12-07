@@ -142,4 +142,49 @@ describe("generatePayrollExcelBuffer", () => {
     expect(sheet["Q6"]).toBeUndefined();
     expect(sheet["Q7"]).toBeUndefined();
   });
+
+  it("QA: 3 turnos PM (13:00 a 21:00) exportan 0 diurnas (vacío) y 6 nocturnas en total", () => {
+    const pmLogs: WorkLog[] = [1, 2, 3].map((day) => ({
+      id: `pm-${day}`,
+      employeeId: "emp-qa",
+      date: new Date(`2026-11-0${day}T12:00:00.000Z`),
+      shiftType: "PM",
+      startTime1: "13:00",
+      endTime1: "21:00",
+      authorizedBy: "Prueba QA",
+      hoursWorked: 8,
+      isHoliday: false,
+      totalPayment: 72537,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      employee: {
+        id: "emp-qa",
+        name: "Jorge Marquez",
+        documentNumber: "1007951119",
+        role: "COACH",
+        baseSalary: 1750905,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    }));
+
+    const buffer = generatePayrollExcelBuffer(pmLogs, "NOVIEMBRE", "VIVA BARRANQUILLA");
+    const workbook = XLSX.read(buffer, { type: "buffer" });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+
+    // Filas 7, 8, 9 son los 3 turnos PM: Diurno Ordinario (M) vacío, Nocturno Ordinario (N) = 2
+    expect(sheet["M7"]?.v).toBe("");
+    expect(sheet["N7"]?.v).toBe(2);
+    expect(sheet["M8"]?.v).toBe("");
+    expect(sheet["N8"]?.v).toBe(2);
+    expect(sheet["M9"]?.v).toBe("");
+    expect(sheet["N9"]?.v).toBe(2);
+
+    // Fila 10 es TOTALES: Diurno (M10) vacío, Nocturno (N10) = 6 exacto
+    expect(sheet["A10"]?.v).toBe("TOTALES");
+    expect(sheet["M10"]?.v).toBe("");
+    expect(sheet["N10"]?.v).toBe(6);
+    expect(sheet["N10"]?.t).toBe("n");
+  });
 });

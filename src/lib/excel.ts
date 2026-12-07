@@ -182,44 +182,29 @@ export function generatePayrollExcelBuffer(
       extraHolidayDay > 0 ? Math.round(extraHolidayDay * 100) / 100 : "",
       extraHolidayNight > 0 ? Math.round(extraHolidayNight * 100) / 100 : "",
       holidayDay > 0 ? Math.round(holidayDay * 100) / 100 : "",
-      regular > 0 ? Math.round(regular * 100) / 100 : "",
+      "", // DIURNO ORDINARIO: la planilla física no llena horas base ordinarias
       nightSurcharge > 0 ? Math.round(nightSurcharge * 100) / 100 : "",
       holidayNight > 0 ? Math.round(holidayNight * 100) / 100 : "",
       personaAutoriza,
     ]);
   });
 
-  // 1. Declarar variables para cada columna de totales (suma manual estricta en JavaScript)
-  let totalHed = 0;
-  let totalHen = 0;
-  let totalHedf = 0;
-  let totalHenf = 0;
-  let totalFestivo = 0;
-  let totalDiurno = 0;
-  let totalNocturno = 0;
-  let totalNocturnoFestivo = 0;
-
-  // 2. Recorrer el array de datos (dataRows) y sumar manualmente cada valor numérico
-  for (const r of dataRows) {
-    if (typeof r[7] === "number" && !isNaN(r[7])) totalHed += r[7];
-    if (typeof r[8] === "number" && !isNaN(r[8])) totalHen += r[8];
-    if (typeof r[9] === "number" && !isNaN(r[9])) totalHedf += r[9];
-    if (typeof r[10] === "number" && !isNaN(r[10])) totalHenf += r[10];
-    if (typeof r[11] === "number" && !isNaN(r[11])) totalFestivo += r[11];
-    if (typeof r[12] === "number" && !isNaN(r[12])) totalDiurno += r[12];
-    if (typeof r[13] === "number" && !isNaN(r[13])) totalNocturno += r[13];
-    if (typeof r[14] === "number" && !isNaN(r[14])) totalNocturnoFestivo += r[14];
-  }
+  // 1. Suma exacta con reduce sobre las filas escritas en dataRows
+  const sumCol = (colIndex: number) =>
+    dataRows.reduce((acc, r) => {
+      const val = r[colIndex];
+      return typeof val === "number" && !isNaN(val) ? acc + val : acc;
+    }, 0);
 
   const round2 = (val: number) => Math.round(val * 100) / 100;
-  const finalHed = round2(totalHed);
-  const finalHen = round2(totalHen);
-  const finalHedf = round2(totalHedf);
-  const finalHenf = round2(totalHenf);
-  const finalFestivo = round2(totalFestivo);
-  const finalDiurno = round2(totalDiurno);
-  const finalNocturno = round2(totalNocturno);
-  const finalNocturnoFestivo = round2(totalNocturnoFestivo);
+  const finalHed = round2(sumCol(7));
+  const finalHen = round2(sumCol(8));
+  const finalHedf = round2(sumCol(9));
+  const finalHenf = round2(sumCol(10));
+  const finalFestivo = round2(sumCol(11));
+  const finalDiurno = round2(sumCol(12));
+  const finalNocturno = round2(sumCol(13));
+  const finalNocturnoFestivo = round2(sumCol(14));
 
   // 3. Escribir el resultado numérico exacto (no string, no fórmula) o celda vacía ("") si da 0
   const totalRow: (string | number)[] = [
