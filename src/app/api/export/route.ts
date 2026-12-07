@@ -103,7 +103,8 @@ export async function GET(request: Request) {
       safeFilename = `Planilla_${employeeData.name.replace(/\s+/g, "_")}_${monthLabel.replace(/\s+/g, "_")}.xlsx`;
     }
 
-    const buffer = generatePayrollExcelBuffer(workLogs as any, monthLabel, locationPrefix);
+    const elaboratedBy = session.user.name || "Angelica muñoz";
+    const buffer = generatePayrollExcelBuffer(workLogs as any, monthLabel, locationPrefix, elaboratedBy);
 
     return new NextResponse(buffer as any, {
       status: 200,

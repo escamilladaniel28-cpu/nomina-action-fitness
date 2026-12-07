@@ -33,63 +33,83 @@ export function formatTime12h(timeStr?: string | null): string {
   const period = hours24 >= 12 ? "PM" : "AM";
   const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
 
-  return `${hours12}:${minutes} ${period}`;
+  return `${hours12}:${minutes}${period}`;
 }
 
 export function generatePayrollExcelBuffer(
   workLogs: WorkLog[],
   _monthLabel?: string,
-  _locationTitle?: string
+  _locationTitle?: string,
+  elaboratedBy?: string
 ): Uint8Array {
-  // Fila 1: Título Superior Centrado
-  const titleRow = [
+  const sedeText = _locationTitle ? `SEDE: ${_locationTitle}` : "SEDE: VIVA BARRANQUILLA";
+  const mesText = _monthLabel ? `MES: ${_monthLabel.toUpperCase()}` : "MES: NOVIEMBRE";
+  const elaborador = elaboratedBy?.trim() || "Angelica muñoz";
+  const fechaElaboracion = formatExcelDate(new Date());
+
+  // Fila 1: ABC CORPORATION (A1) y REGISTRO DE TRABAJO SUPLEMENTARIO (F1:P1)
+  const row1 = [
+    "ABC CORPORATION",
+    "", "", "", "",
     "REGISTRO DE TRABAJO SUPLEMENTARIO",
+    "", "", "", "", "", "", "", "", "", ""
+  ];
+
+  // Fila 2: SEDE
+  const row2 = [
+    sedeText,
     "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""
   ];
 
-  // Fila 2: Espacio / Separador limpio
+  // Fila 3: MES
+  const row3 = [
+    mesText,
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""
+  ];
+
+  // Fila 4: Espacio / Separador limpio
   const emptyRow = [
     "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""
   ];
 
-  // Fila 3: Encabezados Nivel 1 (Agrupación)
+  // Fila 5: Encabezados Nivel 1 (Agrupación H5:K5 y L5:O5)
   const headerRow1 = [
-    "Fecha",                           // Col A (0)
+    "",                                // Col A (0)
+    "",                                // Col B (1)
+    "",                                // Col C (2)
+    "",                                // Col D (3)
+    "",                                // Col E (4)
+    "",                                // Col F (5)
+    "",                                // Col G (6)
+    "N° de Horas",                     // Col H (7) - Merge H5:K5
+    "",                                // Col I (8)
+    "",                                // Col J (9)
+    "",                                // Col K (10)
+    "RECARGOS",                        // Col L (11) - Merge L5:O5
+    "",                                // Col M (12)
+    "",                                // Col N (13)
+    "",                                // Col O (14)
+    "",                                // Col P (15)
+  ];
+
+  // Fila 6: Sub-cabeceras
+  const headerRow2 = [
+    "FECHA",                           // Col A (0)
     "NOMBRE DEL COLABORADOR",          // Col B (1)
     "CÉDULA",                          // Col C (2)
     "HORA DE ENTRADA",                 // Col D (3)
     "HORA DE SALIDA",                  // Col E (4)
     "FIRMA DEL COLABORADOR",           // Col F (5)
     "Actividad Desarrollada (Cargo)",  // Col G (6)
-    "EXTRAS",                          // Col H (7)
-    "",                                // Col I (8)
-    "",                                // Col J (9)
-    "",                                // Col K (10)
-    "FESTIVO",                         // Col L (11)
-    "RECARGOS",                        // Col M (12)
-    "",                                // Col N (13)
-    "",                                // Col O (14)
-    "PERSONA QUE AUTORIZA",            // Col P (15)
-  ];
-
-  // Fila 4: Encabezados Nivel 2 (Sub-encabezados)
-  const headerRow2 = [
-    "",                                // Col A (0) - Combinada con Fila 3
-    "",                                // Col B (1) - Combinada con Fila 3
-    "",                                // Col C (2) - Combinada con Fila 3
-    "",                                // Col D (3) - Combinada con Fila 3
-    "",                                // Col E (4) - Combinada con Fila 3
-    "",                                // Col F (5) - Combinada con Fila 3
-    "",                                // Col G (6) - Combinada con Fila 3
     "HORA EXTRA DIURNA",               // Col H (7)
     "HORA EXTRA NOCTURNA",             // Col I (8)
     "HORA EXTRA DIURNA FESTIVA",       // Col J (9)
     "HORA EXTRA NOCTURNA FESTIVA",     // Col K (10)
-    "",                                // Col L (11) - Combinada con Fila 3
+    "FESTIVO",                         // Col L (11)
     "DIURNO ORDINARIO",                // Col M (12)
     "NOCTURNO ORDINARIO",              // Col N (13)
     "NOCTURNO FESTIVO",                // Col O (14)
-    "",                                // Col P (15) - Combinada con Fila 3
+    "PERSONA QUE AUT",                 // Col P (15)
   ];
 
   const sortedLogs = [...workLogs].sort((a, b) => {
@@ -109,8 +129,8 @@ export function generatePayrollExcelBuffer(
     let horaSalida = "";
 
     if (isDescanso) {
-      horaEntrada = "";
-      horaSalida = "";
+      horaEntrada = "DESCANSO";
+      horaSalida = "DESCANSO";
     } else if (isPartido) {
       const p1Start = formatTime12h(log.startTime1);
       const p1End = formatTime12h(log.endTime1);
@@ -221,20 +241,38 @@ export function generatePayrollExcelBuffer(
     "",
   ];
 
+  const footerRow1: (string | number)[] = [
+    `PERSONA QUE ELABORA EL REPORTE: ${elaborador}`,
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""
+  ];
+
+  const footerRow2: (string | number)[] = [
+    `FECHA DE ELABORACIÓN DEL REPORTE: ${fechaElaboracion}`,
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""
+  ];
+
   const allRows: (string | number)[][] = [
-    titleRow,
+    row1,
+    row2,
+    row3,
     emptyRow,
     headerRow1,
     headerRow2,
     ...dataRows,
     totalRow,
+    emptyRow,
+    emptyRow,
+    footerRow1,
+    footerRow2,
   ];
 
-  const totalRowIndex = allRows.length - 1;
+  const totalRowIndex = 6 + dataRows.length;
+  const footerRow1Index = totalRowIndex + 3;
+  const footerRow2Index = totalRowIndex + 4;
   const worksheet = XLSX.utils.aoa_to_sheet(allRows);
 
-  // Asegurar que todas las celdas de la cuadrícula existan para recibir estilos y bordes
-  for (let R = 0; R <= totalRowIndex; ++R) {
+  // Asegurar que todas las celdas de la tabla existan para recibir estilos y bordes
+  for (let R = 4; R <= totalRowIndex; ++R) {
     for (let C = 0; C <= 15; ++C) {
       const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
       if (!worksheet[cellAddress]) {
@@ -252,9 +290,24 @@ export function generatePayrollExcelBuffer(
   };
 
   // Estilos
+  const companyTitleStyle = {
+    font: { name: "Calibri", sz: 16, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "left", vertical: "center" },
+  };
+
+  const metaLeftStyle = {
+    font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "left", vertical: "center" },
+  };
+
   const titleStyle = {
-    font: { name: "Calibri", sz: 14, bold: true, color: { rgb: "000000" } },
+    font: { name: "Calibri", sz: 13, bold: true, color: { rgb: "000000" } },
     alignment: { horizontal: "center", vertical: "center" },
+  };
+
+  const footerStyle = {
+    font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "000000" } },
+    alignment: { horizontal: "left", vertical: "center" },
   };
 
   const groupHeaderStyle = {
@@ -306,28 +359,33 @@ export function generatePayrollExcelBuffer(
   };
 
   // Aplicación de estilos celda por celda
-  for (let R = 0; R <= totalRowIndex; ++R) {
+  for (let R = 0; R <= footerRow2Index; ++R) {
     for (let C = 0; C <= 15; ++C) {
       const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
       const cell = worksheet[cellAddress];
       if (!cell) continue;
 
       if (R === 0) {
-        cell.s = titleStyle;
-      } else if (R === 1) {
-        continue;
-      } else if (R === 2) {
-        cell.s = groupHeaderStyle;
+        if (C === 0) cell.s = companyTitleStyle;
+        else if (C >= 5) cell.s = titleStyle;
+      } else if (R === 1 || R === 2) {
+        if (C === 0) cell.s = metaLeftStyle;
       } else if (R === 3) {
+        continue;
+      } else if (R === 4) {
+        // Fila 5: N° de Horas (H5:K5) y RECARGOS (L5:O5)
+        if (C >= 7 && C <= 14) {
+          cell.s = groupHeaderStyle;
+        }
+      } else if (R === 5) {
+        // Fila 6: Sub-cabeceras
         cell.s = subHeaderStyle;
       } else if (R === totalRowIndex) {
         // Fila Final de TOTALES: valores numéricos exactos calculados manualmente en JavaScript (sin fórmulas de Excel)
         if (C <= 6 || C === 15) {
           cell.s = totalLabelStyle;
         } else {
-          // Eliminar cualquier fórmula de Excel
           delete cell.f;
-
           if (typeof cell.v === "number" && cell.v > 0) {
             cell.t = "n";
             cell.s = totalNumberStyle;
@@ -337,9 +395,16 @@ export function generatePayrollExcelBuffer(
             cell.s = totalLabelStyle;
           }
         }
-      } else {
+      } else if (R === footerRow1Index || R === footerRow2Index) {
+        if (C === 0) cell.s = footerStyle;
+      } else if (R > 5 && R < totalRowIndex) {
         // Filas de datos
-        if (C === 1 || C === 15) {
+        if (C === 2) {
+          // Cédula: forzar formato texto para evitar notación científica
+          cell.t = "s";
+          cell.z = "@";
+          cell.s = { ...dataCenterStyle, numFmt: "@" };
+        } else if (C === 1 || C === 15) {
           cell.s = dataLeftStyle;
         } else if (C >= 7 && C <= 14) {
           if (typeof cell.v === "number") {
@@ -356,32 +421,25 @@ export function generatePayrollExcelBuffer(
 
   // Merges (Combinación de Celdas)
   worksheet["!merges"] = [
-    // Fila 1: Título Centrado (A1 a P1)
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 15 } },
+    // Fila 1: ABC CORPORATION (A1:D1) y REGISTRO DE TRABAJO SUPLEMENTARIO (F1:P1)
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+    { s: { r: 0, c: 5 }, e: { r: 0, c: 15 } },
+    // Fila 2 y 3: SEDE y MES
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: 4 } },
 
-    // Filas 3 y 4: Encabezados Verticales
-    { s: { r: 2, c: 0 }, e: { r: 3, c: 0 } }, // Fecha
-    { s: { r: 2, c: 1 }, e: { r: 3, c: 1 } }, // NOMBRE DEL COLABORADOR
-    { s: { r: 2, c: 2 }, e: { r: 3, c: 2 } }, // CÉDULA
-    { s: { r: 2, c: 3 }, e: { r: 3, c: 3 } }, // HORA DE ENTRADA
-    { s: { r: 2, c: 4 }, e: { r: 3, c: 4 } }, // HORA DE SALIDA
-    { s: { r: 2, c: 5 }, e: { r: 3, c: 5 } }, // FIRMA DEL COLABORADOR
-    { s: { r: 2, c: 6 }, e: { r: 3, c: 6 } }, // Actividad Desarrollada (Cargo)
+    // Fila 5: Agrupación N° de Horas (H5 a K5)
+    { s: { r: 4, c: 7 }, e: { r: 4, c: 10 } },
 
-    // Fila 3: Agrupación EXTRAS (H3 a K3)
-    { s: { r: 2, c: 7 }, e: { r: 2, c: 10 } },
-
-    // Filas 3 y 4: FESTIVO Vertical (L3 a L4)
-    { s: { r: 2, c: 11 }, e: { r: 3, c: 11 } },
-
-    // Fila 3: Agrupación RECARGOS (M3 a O3)
-    { s: { r: 2, c: 12 }, e: { r: 2, c: 14 } },
-
-    // Filas 3 y 4: PERSONA QUE AUTORIZA Vertical (P3 a P4)
-    { s: { r: 2, c: 15 }, e: { r: 3, c: 15 } },
+    // Fila 5: Agrupación RECARGOS (L5 a O5)
+    { s: { r: 4, c: 11 }, e: { r: 4, c: 14 } },
 
     // Fila Final de Totales (A a G)
     { s: { r: totalRowIndex, c: 0 }, e: { r: totalRowIndex, c: 6 } },
+
+    // Pie de página
+    { s: { r: footerRow1Index, c: 0 }, e: { r: footerRow1Index, c: 6 } },
+    { s: { r: footerRow2Index, c: 0 }, e: { r: footerRow2Index, c: 6 } },
   ];
 
   // Anchos de Columna Óptimos
@@ -406,10 +464,12 @@ export function generatePayrollExcelBuffer(
 
   // Altura de Filas
   worksheet["!rows"] = [
-    { hpt: 26 }, // Fila 1: Título
-    { hpt: 12 }, // Fila 2: Vacía
-    { hpt: 20 }, // Fila 3: Encabezados Nivel 1
-    { hpt: 26 }, // Fila 4: Sub-encabezados Nivel 2
+    { hpt: 26 }, // Fila 1: ABC CORPORATION / REGISTRO DE TRABAJO SUPLEMENTARIO
+    { hpt: 18 }, // Fila 2: SEDE
+    { hpt: 18 }, // Fila 3: MES
+    { hpt: 10 }, // Fila 4: Vacía
+    { hpt: 20 }, // Fila 5: Encabezados Nivel 1 (N° de Horas, RECARGOS)
+    { hpt: 28 }, // Fila 6: Sub-cabeceras
   ];
 
   const workbook = XLSX.utils.book_new();

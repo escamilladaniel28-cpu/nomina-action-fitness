@@ -68,75 +68,78 @@ describe("generatePayrollExcelBuffer", () => {
 
     const sheet = workbook.Sheets[sheetName];
 
-    // 1. Título Superior en Fila 1
-    expect(sheet["A1"]?.v).toBe("REGISTRO DE TRABAJO SUPLEMENTARIO");
+    // 1. Encabezado Filas 1 a 3
+    expect(sheet["A1"]?.v).toBe("ABC CORPORATION");
+    expect(sheet["F1"]?.v).toBe("REGISTRO DE TRABAJO SUPLEMENTARIO");
+    expect(sheet["A2"]?.v).toBe("SEDE: VIVA BARRANQUILLA");
+    expect(sheet["A3"]?.v).toBe("MES: NOVIEMBRE");
 
-    // 2. Encabezados Fila 3 y 4
-    expect(sheet["A3"]?.v).toBe("Fecha");
-    expect(sheet["B3"]?.v).toBe("NOMBRE DEL COLABORADOR");
-    expect(sheet["C3"]?.v).toBe("CÉDULA");
-    expect(sheet["D3"]?.v).toBe("HORA DE ENTRADA");
-    expect(sheet["E3"]?.v).toBe("HORA DE SALIDA");
-    expect(sheet["F3"]?.v).toBe("FIRMA DEL COLABORADOR");
-    expect(sheet["G3"]?.v).toBe("Actividad Desarrollada (Cargo)");
-    expect(sheet["H3"]?.v).toBe("EXTRAS");
-    expect(sheet["L3"]?.v).toBe("FESTIVO");
-    expect(sheet["M3"]?.v).toBe("RECARGOS");
-    expect(sheet["P3"]?.v).toBe("PERSONA QUE AUTORIZA");
+    // 2. Encabezados Fila 5 y 6
+    expect(sheet["H5"]?.v).toBe("N° de Horas");
+    expect(sheet["L5"]?.v).toBe("RECARGOS");
 
-    // Sub-encabezados Fila 4
-    expect(sheet["H4"]?.v).toBe("HORA EXTRA DIURNA");
-    expect(sheet["I4"]?.v).toBe("HORA EXTRA NOCTURNA");
-    expect(sheet["J4"]?.v).toBe("HORA EXTRA DIURNA FESTIVA");
-    expect(sheet["K4"]?.v).toBe("HORA EXTRA NOCTURNA FESTIVA");
-    expect(sheet["M4"]?.v).toBe("DIURNO ORDINARIO");
-    expect(sheet["N4"]?.v).toBe("NOCTURNO ORDINARIO");
-    expect(sheet["O4"]?.v).toBe("NOCTURNO FESTIVO");
+    expect(sheet["A6"]?.v).toBe("FECHA");
+    expect(sheet["B6"]?.v).toBe("NOMBRE DEL COLABORADOR");
+    expect(sheet["C6"]?.v).toBe("CÉDULA");
+    expect(sheet["D6"]?.v).toBe("HORA DE ENTRADA");
+    expect(sheet["E6"]?.v).toBe("HORA DE SALIDA");
+    expect(sheet["F6"]?.v).toBe("FIRMA DEL COLABORADOR");
+    expect(sheet["G6"]?.v).toBe("Actividad Desarrollada (Cargo)");
+    expect(sheet["H6"]?.v).toBe("HORA EXTRA DIURNA");
+    expect(sheet["I6"]?.v).toBe("HORA EXTRA NOCTURNA");
+    expect(sheet["J6"]?.v).toBe("HORA EXTRA DIURNA FESTIVA");
+    expect(sheet["K6"]?.v).toBe("HORA EXTRA NOCTURNA FESTIVA");
+    expect(sheet["L6"]?.v).toBe("FESTIVO");
+    expect(sheet["M6"]?.v).toBe("DIURNO ORDINARIO");
+    expect(sheet["N6"]?.v).toBe("NOCTURNO ORDINARIO");
+    expect(sheet["O6"]?.v).toBe("NOCTURNO FESTIVO");
+    expect(sheet["P6"]?.v).toBe("PERSONA QUE AUT");
 
-    // 3. Formato de datos fila 5 (Carlos Gomez) en formato 12h AM/PM
-    expect(sheet["A5"]?.v).toBe("01/10/2026");
-    expect(sheet["B5"]?.v).toBe("Carlos Gomez");
-    expect(sheet["C5"]?.v).toBe("1042456789");
-    expect(sheet["D5"]?.v).toBe("5:20 AM");
-    expect(sheet["E5"]?.v).toBe("2:20 PM");
-    expect(sheet["F5"]?.v).toBe(""); // Firma vacía
-    expect(sheet["G5"]?.v).toBe("Coach");
-    expect(sheet["P5"]?.v).toBe("Milton Supervisor");
+    // 3. Formato de datos fila 7 (Carlos Gomez) en formato 12h h:MMAM/PM sin espacio
+    expect(sheet["A7"]?.v).toBe("01/10/2026");
+    expect(sheet["B7"]?.v).toBe("Carlos Gomez");
+    expect(sheet["C7"]?.v).toBe("1042456789");
+    expect(sheet["C7"]?.t).toBe("s");
+    expect(sheet["D7"]?.v).toBe("5:20AM");
+    expect(sheet["E7"]?.v).toBe("2:20PM");
+    expect(sheet["F7"]?.v).toBe(""); // Firma vacía
+    expect(sheet["G7"]?.v).toBe("Coach");
+    expect(sheet["P7"]?.v).toBe("Milton Supervisor");
 
-    // 4. Formato Turno Partido fila 6 (Ana Morales) en formato 12h AM/PM
-    expect(sheet["A6"]?.v).toBe("02/10/2026");
-    expect(sheet["B6"]?.v).toBe("Ana Morales");
-    expect(sheet["D6"]?.v).toBe("5:20 AM - 9:35 AM / 5:10 PM - 8:20 PM");
-    expect(sheet["E6"]?.v).toBe("");
-    expect(sheet["G6"]?.v).toBe("Asesor");
+    // 4. Formato Turno Partido fila 8 (Ana Morales) en formato 12h h:MMAM/PM
+    expect(sheet["A8"]?.v).toBe("02/10/2026");
+    expect(sheet["B8"]?.v).toBe("Ana Morales");
+    expect(sheet["D8"]?.v).toBe("5:20AM - 9:35AM / 5:10PM - 8:20PM");
+    expect(sheet["E8"]?.v).toBe("");
+    expect(sheet["G8"]?.v).toBe("Asesor");
 
     // 5. Celdas con valor numérico > 0 muestran número; celdas en 0 quedan vacías
-    expect(sheet["H5"]?.v).toBe(1);    // HED = 1.00h (hora extra de 13:20 a 14:20 en el día)
-    expect(sheet["I5"]?.v).toBe("");   // HEN = 0 -> celda vacía
-    expect(sheet["J5"]?.v).toBe("");   // HEDF = 0 -> celda vacía
-    expect(sheet["K5"]?.v).toBe("");   // HENF = 0 -> celda vacía
-    expect(sheet["L5"]?.v).toBe("");   // FESTIVO = 0 -> celda vacía
-    expect(sheet["O5"]?.v).toBe("");   // NOCTURNO FESTIVO = 0 -> celda vacía
+    expect(sheet["H7"]?.v).toBe(1);    // HED = 1.00h (hora extra de 13:20 a 14:20 en el día)
+    expect(sheet["I7"]?.v).toBe("");   // HEN = 0 -> celda vacía
+    expect(sheet["J7"]?.v).toBe("");   // HEDF = 0 -> celda vacía
+    expect(sheet["K7"]?.v).toBe("");   // HENF = 0 -> celda vacía
+    expect(sheet["L7"]?.v).toBe("");   // FESTIVO = 0 -> celda vacía
+    expect(sheet["O7"]?.v).toBe("");   // NOCTURNO FESTIVO = 0 -> celda vacía
 
-    // 6. Fila final de Totales: suma exacta en JavaScript de las filas exportadas (sin fórmulas)
-    expect(sheet["A7"]?.v).toBe("TOTALES");
-    // Columna H (HED): Fila 5 tiene 1, Fila 6 tiene "" -> Total exacto 1 numérico
-    expect(sheet["H7"]?.v).toBe(1);
-    expect(sheet["H7"]?.t).toBe("n");
-    expect(sheet["H7"]?.f).toBeUndefined();
-    // Columna I (HEN): No hay extras nocturnas -> Total queda vacío
-    expect(sheet["I7"]?.v).toBe("");
-    expect(sheet["I7"]?.f).toBeUndefined();
-    // Columna N (NOCTURNO ORDINARIO): Fila 5 tiene 0.67, Fila 6 tiene 2.00 -> Total exacto 2.67 numérico
-    expect(sheet["N7"]?.v).toBe(2.67);
-    expect(sheet["N7"]?.t).toBe("n");
-    expect(sheet["N7"]?.f).toBeUndefined();
-    // Columna O (NOCTURNO FESTIVO): No tiene datos arriba -> Total queda vacío y sin fórmula
-    expect(sheet["O7"]?.v).toBe("");
-    expect(sheet["O7"]?.f).toBeUndefined();
+    // 6. Fila final de Totales (Fila 9): suma exacta en JavaScript de las filas exportadas (sin fórmulas)
+    expect(sheet["A9"]?.v).toBe("TOTALES");
+    expect(sheet["H9"]?.v).toBe(1);
+    expect(sheet["H9"]?.t).toBe("n");
+    expect(sheet["H9"]?.f).toBeUndefined();
+    expect(sheet["I9"]?.v).toBe("");
+    expect(sheet["I9"]?.f).toBeUndefined();
+    expect(sheet["N9"]?.v).toBe(2.67);
+    expect(sheet["N9"]?.t).toBe("n");
+    expect(sheet["N9"]?.f).toBeUndefined();
+    expect(sheet["O9"]?.v).toBe("");
+    expect(sheet["O9"]?.f).toBeUndefined();
 
-    // 7. No debe existir columna Q ni R (solo 16 columnas: A a P)
-    expect(sheet["Q3"]).toBeUndefined();
-    expect(sheet["Q5"]).toBeUndefined();
+    // 7. Pie de página (2 filas en blanco después de totales -> filas 12 y 13)
+    expect(sheet["A12"]?.v).toBe("PERSONA QUE ELABORA EL REPORTE: Angelica muñoz");
+    expect(String(sheet["A13"]?.v)).toContain("FECHA DE ELABORACIÓN DEL REPORTE:");
+
+    // 8. No debe existir columna Q ni R (solo 16 columnas: A a P)
+    expect(sheet["Q6"]).toBeUndefined();
+    expect(sheet["Q7"]).toBeUndefined();
   });
 });
