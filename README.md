@@ -68,7 +68,7 @@ Para ejecutar el proyecto, necesitas crear un archivo `.env` basado en esta tabl
 | `DIRECT_URL` | Cadena de conexión directa a PostgreSQL (Session mode, puerto 5432). Requerida por Prisma para migraciones y `db push`. | En el panel de Neon/Supabase ("Direct connection"). Formato: `postgresql://user:pass@host:5432/db` |
 | `NEXTAUTH_SECRET` | Clave secreta para firmar y verificar tokens de sesión JWT en NextAuth. | Generar en consola con `openssl rand -base64 32` |
 | `NEXTAUTH_URL` | URL canónica de despliegue de la aplicación. | `http://localhost:3000` en desarrollo o la URL de producción (ej. `https://nomina-action-fitness.vercel.app`) |
-| `NEXT_PUBLIC_ADMIN_PIN` *(opcional)* | PIN de seguridad predeterminado para el acceso 2FA de Administrador. | Por defecto `2828` |
+| `NEXT_PUBLIC_ADMIN_PIN` *(opcional)* | PIN de seguridad predeterminado para el acceso 2FA de Administrador.
 
 ---
 
