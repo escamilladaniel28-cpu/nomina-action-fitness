@@ -98,7 +98,7 @@ export default withAuth(
       }
     }
 
-    if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/register"){
+    if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/register")){
       return NextResponse.next();
     }
     
