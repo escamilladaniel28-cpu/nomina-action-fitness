@@ -122,7 +122,7 @@ A diferencia de modelos rígidos centralizados, la plataforma incorpora **acceso
 *   **Portal Gerencial (Modo Administrador):**
     *   **Doble factor (PIN 2FA):** Acceso protegido mediante contraseña y PIN numérico de 4 dígitos.
     *   **Consolidado mensual y quincenal:** Supervisión de todas las sedes de Barranquilla (Viva, Plaza Campestre, Altos Prado, Calle 77).
-    *   **Cierres contables inmutables:** Flujo de estados `EN_CURSO` → `CERRADA` → `PAGADA`.
+    *   **Cierres contables inmutables:** Flujo de estados. `EN_CURSO` → `CERRADA` → `PAGADA`.
     *   **Importación masiva y exportación:** Carga de empleados en Excel y generación de planillas multi-pestaña.
 
 ---
