@@ -98,6 +98,10 @@ export default withAuth(
       }
     }
 
+    if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/register"){
+      return NextResponse.next();
+    }
+    
     // Protección estricta de rutas privadas: si no hay token, redirigir a /login
     if (!token) {
       const url = new URL("/login", req.url);
